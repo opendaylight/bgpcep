@@ -38,8 +38,11 @@ public interface PeerTrackerInformation {
      * @return true if Additional Path is supported for defined table
      */
     default boolean supportsAddPathSupported(final @NonNull TablesKey tableKey) {
-        final SendReceive sendReceive = getSupportedAddPathTables(tableKey);
-        return sendReceive != null && (sendReceive.equals(SendReceive.Both) || sendReceive.equals(SendReceive.Receive));
+        return switch (getSupportedAddPathTables(tableKey)) {
+            case null -> false;
+            case Both, Receive -> true;
+            case Send -> false;
+        };
     }
 
     /**
