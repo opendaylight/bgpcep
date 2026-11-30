@@ -380,9 +380,7 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
             createEffRibInWriter();
             effRibInWriter.init();
             registerPrefixesCounters(effRibInWriter, effRibInWriter);
-            for (var key : getAfiSafisAdvertized()) {
-                createAdjRibOutListener(key, true);
-            }
+            createAdjRibOutListeners();
             localRestarting = false;
             setGracefulPreferences(Set.of());
         }
@@ -508,9 +506,7 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
             if (!newTables.contains(IPV4_UCAST_TABLE_KEY)) {
                 createAdjRibOutListener(IPV4_UCAST_TABLE_KEY, false);
             }
-            for (var key : getAfiSafisAdvertized()) {
-                createAdjRibOutListener(key, true);
-            }
+            createAdjRibOutListeners();
         }
 
         // This initialization is separated from the !isRestartingGracefully() check at the top of this method
@@ -569,6 +565,13 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
             final var newSet = new HashSet<>(tables);
             newSet.add(IPV4_UCAST_TABLE_KEY);
             tables = ImmutableSet.copyOf(newSet);
+        }
+    }
+
+    @GuardedBy("this")
+    private void createAdjRibOutListeners() {
+        for (var key : getAfiSafisAdvertized()) {
+            createAdjRibOutListener(key, true);
         }
     }
 
