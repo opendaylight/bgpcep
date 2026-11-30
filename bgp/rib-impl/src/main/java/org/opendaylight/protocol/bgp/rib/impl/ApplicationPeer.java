@@ -314,7 +314,7 @@ public final class ApplicationPeer extends AbstractPeer implements DOMDataTreeCh
     }
 
     @Override
-    public YangInstanceIdentifier getRibOutIId(final NodeIdentifierWithPredicates tablekey) {
+    YangInstanceIdentifier getRibOutIId(final NodeIdentifierWithPredicates tablekey) {
         return tablesIId.getUnchecked(tablekey);
     }
 

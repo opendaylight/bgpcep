@@ -749,7 +749,7 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
     }
 
     @Override
-    public YangInstanceIdentifier getRibOutIId(final NodeIdentifierWithPredicates tablekey) {
+    YangInstanceIdentifier getRibOutIId(final NodeIdentifierWithPredicates tablekey) {
         return tablesIId.getUnchecked(tablekey);
     }
 
