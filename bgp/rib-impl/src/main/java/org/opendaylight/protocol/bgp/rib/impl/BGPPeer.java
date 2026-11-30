@@ -414,10 +414,6 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
             }
         });
 
-        final var advertisedGracefulRestartCapability = session.getAdvertisedGracefulRestartCapability();
-        final var advertisedTables = advertisedGracefulRestartCapability.getTables();
-        final var advertisedLLTables = session.getAdvertisedLlGracefulRestartCapability().getTables();
-
         final var addPathTablesType = session.getAdvertisedAddPathTableTypes();
         final var advertizedTableTypes = session.getAdvertisedTableTypes();
         LOG.info("Session with peer {} went up with tables {} and Add Path tables {}", getName(), advertizedTableTypes,
@@ -429,6 +425,10 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
         tables = newTables;
 
         addPathTableMaps = mapTableTypesFamilies(addPathTablesType);
+
+        final var advertisedGracefulRestartCapability = session.getAdvertisedGracefulRestartCapability();
+        final var advertisedTables = advertisedGracefulRestartCapability.getTables();
+        final var advertisedLLTables = session.getAdvertisedLlGracefulRestartCapability().getTables();
 
         // FIXME: separate methods from this based on this boolean
         if (!localRestarting) {
