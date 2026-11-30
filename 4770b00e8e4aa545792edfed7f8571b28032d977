@@ -16,6 +16,23 @@
       "message": "check why GHA is not voting here..",
       "revId": "4770b00e8e4aa545792edfed7f8571b28032d977",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "06e907ee_c2d71bb4",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 8144
+      },
+      "writtenOn": "2026-11-30T12:00:37Z",
+      "side": 1,
+      "message": "[INFO] BUILD SUCCESS\n  [INFO] ------------------------------------------------------------------------\n  [INFO] Total time:  36:47 min\n  [INFO] Finished at: 2026-11-27T12:38:13Z",
+      "revId": "4770b00e8e4aa545792edfed7f8571b28032d977",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     }
   ]
 }
