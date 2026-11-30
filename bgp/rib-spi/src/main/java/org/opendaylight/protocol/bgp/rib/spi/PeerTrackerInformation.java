@@ -5,10 +5,9 @@
  * terms of the Eclipse Public License v1.0 which accompanies this distribution,
  * and is available at http://www.eclipse.org/legal/epl-v10.html
  */
-
 package org.opendaylight.protocol.bgp.rib.spi;
 
-import org.eclipse.jdt.annotation.NonNull;
+import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.opendaylight.yang.gen.v1.urn.ietf.params.xml.ns.yang.ietf.inet.types.rev130715.AsNumber;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.SendReceive;
@@ -16,20 +15,18 @@ import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.rib.
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.rib.rev180329.PeerRole;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.rib.rev180329.rib.TablesKey;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.types.rev200120.ClusterIdentifier;
-import org.opendaylight.yangtools.yang.data.api.YangInstanceIdentifier;
-import org.opendaylight.yangtools.yang.data.api.YangInstanceIdentifier.NodeIdentifierWithPredicates;
 
 /**
  * Exposes information required from peer to PeerTracker.
  */
+@NonNullByDefault
 public interface PeerTrackerInformation {
-
     /**
      * Returns Peer id.
      *
      * @return PeerID
      */
-    @NonNull PeerId getPeerId();
+    PeerId getPeerId();
 
     /**
      * Returns if peer supports Additional Path for specific table.
@@ -37,7 +34,7 @@ public interface PeerTrackerInformation {
      * @param tableKey table
      * @return true if Additional Path is supported for defined table
      */
-    default boolean supportsAddPathSupported(final @NonNull TablesKey tableKey) {
+    default boolean supportsAddPathSupported(final TablesKey tableKey) {
         return switch (getSupportedAddPathTables(tableKey)) {
             case Both, Receive -> true;
             case null, default -> false;
@@ -50,7 +47,7 @@ public interface PeerTrackerInformation {
      * @param tableKey table
      * @return AddPath support configuration if supported, otherwise null
      */
-    @Nullable SendReceive getSupportedAddPathTables(@NonNull TablesKey tableKey);
+    @Nullable SendReceive getSupportedAddPathTables(TablesKey tableKey);
 
     /**
      * Returns true if we have advertized support for a table, i.e. any prefix from this table should
@@ -59,22 +56,14 @@ public interface PeerTrackerInformation {
      * @param tableKey table
      * @return true if the table is being advertized to the peer.
      */
-    boolean supportsTable(@NonNull TablesKey tableKey);
-
-    /**
-     * Creates Table Adj Rib Out Instance identifier.
-     *
-     * @param tablekey table key
-     * @return instance identifier.
-     */
-    @NonNull YangInstanceIdentifier getRibOutIId(@NonNull NodeIdentifierWithPredicates tablekey);
+    boolean supportsTable(TablesKey tableKey);
 
     /**
      * Returns Peer Role.
      *
      * @return PeerRole
      */
-    @NonNull PeerRole getRole();
+    PeerRole getRole();
 
     /**
      * Returns Cluster Id.
