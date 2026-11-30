@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "9d3c1f57_287056a9",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 2
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 8144
+      },
+      "writtenOn": "2026-11-30T13:11:25Z",
+      "side": 1,
+      "message": "GHA is being fixed at https://git.opendaylight.org/gerrit/c/bgpcep/+/128113/1",
+      "revId": "dfd37c0577e59e616eaa40bf7b03ece764f1b4b2",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    }
+  ]
+}
