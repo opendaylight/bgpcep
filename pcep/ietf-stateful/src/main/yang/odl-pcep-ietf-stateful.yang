@@ -532,4 +532,3 @@ module odl-pcep-ietf-stateful {
         uses cfg-attributes;
     }
 }
-
