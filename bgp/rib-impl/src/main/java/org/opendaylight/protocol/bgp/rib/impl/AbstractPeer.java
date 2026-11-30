@@ -278,6 +278,15 @@ abstract sealed class AbstractPeer extends BGPPeerStateImpl
         return supportsTable(localTK) && !fromPeer.equals(getPeerId());
     }
 
+    /**
+     * Creates Table Adj Rib Out Instance identifier.
+     *
+     * @param tablekey table key
+     * @return instance identifier.
+     */
+    @NonNullByDefault
+    abstract YangInstanceIdentifier getRibOutIId(NodeIdentifierWithPredicates tablekey);
+
     @Override
     public final synchronized void initializeRibOut(final RouteEntryDependenciesContainer entryDep,
             final List<ActualBestPathRoutes> routesToStore) {
