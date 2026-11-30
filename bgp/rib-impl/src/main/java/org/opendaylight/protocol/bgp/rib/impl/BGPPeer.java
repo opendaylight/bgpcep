@@ -392,6 +392,15 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
     public synchronized void onSessionUp(final BGPSession session) {
         currentSession = session;
         sessionUp = true;
+        if (treatAsWithdraw) {
+            session.addDecoderConstraint(RevisedErrorHandlingSupport.class, switch (getRole()) {
+                case Ebgp -> RevisedErrorHandlingSupportImpl.forExternalPeer();
+                case Ibgp, Internal, RrClient -> RevisedErrorHandlingSupportImpl.forInternalPeer();
+            });
+        }
+        if (session instanceof BGPSessionStateProvider stateProvider) {
+            stateProvider.registerMessagesCounter(this);
+        }
 
         final var chain = rib.createPeerDOMChain();
         ribOutChain = chain;
@@ -407,9 +416,6 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
             }
         });
 
-        if (currentSession instanceof BGPSessionStateProvider stateProvider) {
-            stateProvider.registerMessagesCounter(this);
-        }
         final var advertisedGracefulRestartCapability = session.getAdvertisedGracefulRestartCapability();
         final var advertisedTables = advertisedGracefulRestartCapability.getTables();
         final var advertisedLLTables = session.getAdvertisedLlGracefulRestartCapability().getTables();
@@ -512,13 +518,6 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
         // are created. The peer lock prevents route advertisements until initialization finishes.
         if (!isRestartingGracefully()) {
             initializeAdjRibOutTables();
-        }
-
-        if (treatAsWithdraw) {
-            currentSession.addDecoderConstraint(RevisedErrorHandlingSupport.class, switch (getRole()) {
-                case Ebgp -> RevisedErrorHandlingSupportImpl.forExternalPeer();
-                case Ibgp, Internal, RrClient -> RevisedErrorHandlingSupportImpl.forInternalPeer();
-            });
         }
     }
 
