@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "166aac80_ac968c06",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 8144
+      },
+      "writtenOn": "2026-11-30T12:19:23Z",
+      "side": 1,
+      "message": "we do not have call-github2gerrit.yaml in 0.23.x ATM",
+      "revId": "9e3912c7e99d83791c084fbba7c57e0bd78b2a3a",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    }
+  ]
+}
