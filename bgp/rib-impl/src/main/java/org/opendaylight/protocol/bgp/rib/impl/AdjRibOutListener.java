@@ -9,7 +9,6 @@ package org.opendaylight.protocol.bgp.rib.impl;
 
 import static java.util.Objects.requireNonNull;
 import static org.opendaylight.protocol.bgp.rib.spi.RIBNodeIdentifiers.ADJRIBOUT_NID;
-import static org.opendaylight.protocol.bgp.rib.spi.RIBNodeIdentifiers.PEER_NID;
 import static org.opendaylight.protocol.bgp.rib.spi.RIBNodeIdentifiers.TABLES_NID;
 
 import java.util.Collection;
@@ -25,7 +24,6 @@ import org.opendaylight.mdsal.dom.api.DOMDataTreeIdentifier;
 import org.opendaylight.protocol.bgp.rib.impl.spi.Codecs;
 import org.opendaylight.protocol.bgp.rib.impl.spi.CodecsRegistry;
 import org.opendaylight.protocol.bgp.rib.impl.state.peer.PrefixesSentCounters;
-import org.opendaylight.protocol.bgp.rib.spi.IdentifierUtils;
 import org.opendaylight.protocol.bgp.rib.spi.RIBSupport;
 import org.opendaylight.yang.gen.v1.urn.ietf.params.xml.ns.yang.ietf.inet.types.rev130715.Ipv4Prefix;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.inet.rev180329.ipv4.routes.ipv4.routes.Ipv4Route;
@@ -35,7 +33,6 @@ import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.mess
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.path.attributes.Attributes;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.update.message.NlriBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.update.message.WithdrawnRoutesBuilder;
-import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.rib.rev180329.PeerId;
 import org.opendaylight.yangtools.concepts.Registration;
 import org.opendaylight.yangtools.yang.common.QName;
 import org.opendaylight.yangtools.yang.common.Uint32;
@@ -65,41 +62,37 @@ final class AdjRibOutListener implements DOMDataTreeChangeListener, PrefixesSent
     private final RIBSupport support;
     // FIXME: this field needs to be eliminated: either subclass this class or create a filtering ribsupport
     private final boolean mpSupport;
-    private final Registration registerDataTreeChangeListener;
+    private final Registration registration;
     private final LongAdder prefixesSentCounter = new LongAdder();
     private boolean initalState;
 
-    private AdjRibOutListener(final PeerId peerId, final YangInstanceIdentifier ribId, final CodecsRegistry registry,
+    private AdjRibOutListener(final YangInstanceIdentifier peerPath, final CodecsRegistry registry,
             final RIBSupport support, final DataTreeChangeExtension service, final ChannelOutputLimiter session,
             final boolean mpSupport) {
         this.session = requireNonNull(session);
         this.support = requireNonNull(support);
         codecs = registry.getCodecs(this.support);
         this.mpSupport = mpSupport;
-        final var adjRibOutId = ribId.node(PEER_NID)
-            .node(IdentifierUtils.domPeerId(peerId))
-            .node(ADJRIBOUT_NID)
-            .node(TABLES_NID)
-            .node(support.tablesKey());
         /*
-         *  After listener registration should always be executed ODTC. Even when empty table is present
-         *  in data store. Within this first ODTC execution we should advertise present routes and than
-         *  send EOR marker. initialState flag is distinguishing between first ODTC execution and the rest.
+         * After listener registration should always be executed ODTC. Even when empty table is present
+         * in data store. Within this first ODTC execution we should advertise present routes and than
+         * send EOR marker. initialState flag is distinguishing between first ODTC execution and the rest.
          */
         initalState = true;
-        registerDataTreeChangeListener = service.registerTreeChangeListener(
-                DOMDataTreeIdentifier.of(LogicalDatastoreType.OPERATIONAL, adjRibOutId), this);
+        registration = service.registerTreeChangeListener(
+            DOMDataTreeIdentifier.of(LogicalDatastoreType.OPERATIONAL,
+                peerPath.node(ADJRIBOUT_NID).node(TABLES_NID).node(support.tablesKey())),
+            this);
     }
 
     static AdjRibOutListener create(
-            final @NonNull PeerId peerId,
-            final @NonNull YangInstanceIdentifier ribId,
+            final @NonNull YangInstanceIdentifier peerPath,
             final @NonNull CodecsRegistry registry,
             final @NonNull RIBSupport support,
             final @NonNull DataTreeChangeExtension service,
             final @NonNull ChannelOutputLimiter session,
             final boolean mpSupport) {
-        return new AdjRibOutListener(peerId, ribId, registry, support, service, session, mpSupport);
+        return new AdjRibOutListener(peerPath, registry, support, service, session, mpSupport);
     }
 
     @Override
@@ -195,7 +188,7 @@ final class AdjRibOutListener implements DOMDataTreeChangeListener, PrefixesSent
     }
 
     public void close() {
-        registerDataTreeChangeListener.close();
+        registration.close();
     }
 
     boolean isMpSupported() {

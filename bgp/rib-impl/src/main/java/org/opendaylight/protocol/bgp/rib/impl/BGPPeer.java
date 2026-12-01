@@ -602,8 +602,8 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
 
         // not particularly nice
         if (ribSupport != null && currentSession instanceof BGPSessionImpl bgpSession) {
-            final var adjRibOut = AdjRibOutListener.create(requirePeerId(), rib.getYangRibId(), rib.getCodecsRegistry(),
-                ribSupport, rib.getService(), bgpSession.getLimiter(), mpSupport);
+            final var adjRibOut = AdjRibOutListener.create(peerPath(), rib.getCodecsRegistry(), ribSupport,
+                rib.getService(), bgpSession.getLimiter(), mpSupport);
             adjRibOutListenerSet.put(key, adjRibOut);
             registerPrefixesSentCounter(key, adjRibOut);
         }
