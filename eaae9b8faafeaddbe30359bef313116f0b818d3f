@@ -20,6 +20,24 @@
     {
       "unresolved": true,
       "key": {
+        "uuid": "ae26eae3_933646bb",
+        "filename": "tests/suites/bgp_ingest/test_singlepeer_prefixcount_1Mroutes.py",
+        "patchSetId": 1
+      },
+      "lineNbr": 22,
+      "author": {
+        "id": 9422
+      },
+      "writtenOn": "2026-12-02T08:59:45Z",
+      "side": 1,
+      "message": "Noted/Confirmed.\n\n`PrefixcountKeywords.robot` defines `bgp_emptying_timeout` but it\u0027s not used (`bgp_filling_timeout` paseed to both waits). \n\nPorted the definition and then applied it -\u003e which costs the descrepancy everywhere the clustering base class is used. \n\nThat base class is already merged, so I am assuming that the way to go here is to fix this in a separate ticket/change, even though it\u0027s a small change, yes?",
+      "parentUuid": "9317643d_993fd4dd",
+      "revId": "eaae9b8faafeaddbe30359bef313116f0b818d3f",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": true,
+      "key": {
         "uuid": "71d9f4db_7b6c8b23",
         "filename": "tests/suites/bgp_ingest/test_singlepeer_prefixcount_1Mroutes.py",
         "patchSetId": 1
@@ -31,6 +49,24 @@
       "writtenOn": "2026-11-19T13:19:12Z",
       "side": 1,
       "message": "The Robot original runs against a three node cluster and checks the count on every member, but this suite runs on a standalone controller, and the description drops \"in three node cluster configuration\". Could the description and the commit message say that replication is not covered, so nobody retires the bgpclustering Robot suites on the strength of this port?",
+      "revId": "eaae9b8faafeaddbe30359bef313116f0b818d3f",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "dc03be80_61abcfb2",
+        "filename": "tests/suites/bgp_ingest/test_singlepeer_prefixcount_1Mroutes.py",
+        "patchSetId": 1
+      },
+      "lineNbr": 46,
+      "author": {
+        "id": 9422
+      },
+      "writtenOn": "2026-12-02T08:59:45Z",
+      "side": 1,
+      "message": "Added to both description and commit message.\n(and to the 100kroutes suite below it for the same reason) \n\nnoting the gap: 1route has a cluster port (`test_singlepeer_prefixcount_1route_cluster.py`), but nothing ports the `replicated-cluster` case at 100k or 1M -\u003e so the Robot suites are the only coverage of it.",
+      "parentUuid": "71d9f4db_7b6c8b23",
       "revId": "eaae9b8faafeaddbe30359bef313116f0b818d3f",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     }
