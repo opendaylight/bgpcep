@@ -18,6 +18,24 @@
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "ba16008e_ef4c2647",
+        "filename": "tests/suites/bgp_ingest/test_singlepeer_prefixcount_1Mroutes_nonreplicated_rib.py",
+        "patchSetId": 2
+      },
+      "lineNbr": 22,
+      "author": {
+        "id": 9422
+      },
+      "writtenOn": "2026-12-02T11:55:18Z",
+      "side": 1,
+      "message": "Done;\n\nRan 2x - passed: 137s and 204s. Peak heap on the member holding the session was 3904MB of its 4096MB, with the other two at 1251 and 689. No OOM and no commit timeouts.. but the heap is at the cap through the whole fill. \nAdded duration and peak into commit message and heap requirement in docstring.\n\n(was sampled at 10s intervals, so the real peak may be a little above that I guess)",
+      "parentUuid": "70cde6cb_2a2a55eb",
+      "revId": "268df626055eb62dc14e121d30da27e06be71754",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "b8a5cbaa_c6f6c82e",
@@ -31,6 +49,24 @@
       "writtenOn": "2026-11-19T13:46:31Z",
       "side": 1,
       "message": "Should this be marked as multi-device?",
+      "revId": "268df626055eb62dc14e121d30da27e06be71754",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "1255ac9d_268a6cf5",
+        "filename": "tests/suites/bgp_ingest/test_singlepeer_prefixcount_1Mroutes_nonreplicated_rib.py",
+        "patchSetId": 2
+      },
+      "lineNbr": 32,
+      "author": {
+        "id": 9422
+      },
+      "writtenOn": "2026-12-02T11:55:18Z",
+      "side": 1,
+      "message": "Yea this is wrong, changed to single_device on all three nonreplicated suites.\n\n(multi got the original cluster and the rest followed suite)\n\nSame change to be made in 300k longevity suite and the 1route cluster, but since thet are merged it should maybe be it\u0027s own change (small though it may be).",
+      "parentUuid": "b8a5cbaa_c6f6c82e",
       "revId": "268df626055eb62dc14e121d30da27e06be71754",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     }
