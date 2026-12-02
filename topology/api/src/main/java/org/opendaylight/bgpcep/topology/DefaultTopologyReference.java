@@ -7,13 +7,21 @@
  */
 package org.opendaylight.bgpcep.topology;
 
-import org.opendaylight.protocol.concepts.DefaultInstanceReference;
+import static java.util.Objects.requireNonNull;
+
 import org.opendaylight.yang.gen.v1.urn.tbd.params.xml.ns.yang.network.topology.rev131021.network.topology.Topology;
 import org.opendaylight.yang.gen.v1.urn.tbd.params.xml.ns.yang.network.topology.rev131021.network.topology.TopologyKey;
 import org.opendaylight.yangtools.binding.DataObjectIdentifier.WithKey;
 
-public class DefaultTopologyReference extends DefaultInstanceReference<Topology> implements TopologyReference {
+public class DefaultTopologyReference implements TopologyReference {
+    private final WithKey<Topology, TopologyKey> instanceIdentifier;
+
     public DefaultTopologyReference(final WithKey<Topology, TopologyKey> instanceIdentifier) {
-        super(instanceIdentifier);
+        this.instanceIdentifier = requireNonNull(instanceIdentifier);
+    }
+
+    @Override
+    public final WithKey<Topology, TopologyKey> getInstanceIdentifier() {
+        return instanceIdentifier;
     }
 }

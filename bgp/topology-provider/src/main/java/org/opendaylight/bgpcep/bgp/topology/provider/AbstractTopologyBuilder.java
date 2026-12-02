@@ -147,7 +147,7 @@ public abstract class AbstractTopologyBuilder<T extends Route & DataObject>
     protected abstract void clearTopology();
 
     @Override
-    public final DataObjectIdentifier<Topology> getInstanceIdentifier() {
+    public final WithKey<Topology, TopologyKey> getInstanceIdentifier() {
         return topology;
     }
 

@@ -9,10 +9,13 @@ package org.opendaylight.bgpcep.topology;
 
 import org.opendaylight.protocol.concepts.InstanceReference;
 import org.opendaylight.yang.gen.v1.urn.tbd.params.xml.ns.yang.network.topology.rev131021.network.topology.Topology;
+import org.opendaylight.yang.gen.v1.urn.tbd.params.xml.ns.yang.network.topology.rev131021.network.topology.TopologyKey;
+import org.opendaylight.yangtools.binding.DataObjectIdentifier.WithKey;
 
 /**
  * A reference to an Topology instance.
  */
 public interface TopologyReference extends InstanceReference<Topology> {
-
+    @Override
+    WithKey<Topology, TopologyKey> getInstanceIdentifier();
 }

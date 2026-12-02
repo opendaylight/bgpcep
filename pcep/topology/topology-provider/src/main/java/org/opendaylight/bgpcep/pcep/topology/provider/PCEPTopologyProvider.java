@@ -39,7 +39,6 @@ import org.slf4j.LoggerFactory;
 final class PCEPTopologyProvider extends DefaultTopologyReference {
     private static final Logger LOG = LoggerFactory.getLogger(PCEPTopologyProvider.class);
 
-    private final WithKey<Topology, TopologyKey> instanceIdentifier;
     private final PCEPTopologyProviderDependencies dependencies;
     private final InstructionScheduler scheduler;
 
@@ -71,7 +70,6 @@ final class PCEPTopologyProvider extends DefaultTopologyReference {
     PCEPTopologyProvider(final WithKey<Topology, TopologyKey> instanceIdentifier,
             final PCEPTopologyProviderDependencies dependencies, final InstructionScheduler scheduler) {
         super(instanceIdentifier);
-        this.instanceIdentifier = requireNonNull(instanceIdentifier);
         this.dependencies = requireNonNull(dependencies);
         this.scheduler = requireNonNull(scheduler);
     }
@@ -207,7 +205,7 @@ final class PCEPTopologyProvider extends DefaultTopologyReference {
         currentConfig = newConfiguration;
 
         // First start the manager
-        manager = new ServerSessionManager(instanceIdentifier, dependencies, newConfiguration.getGraphKey(),
+        manager = new ServerSessionManager(getInstanceIdentifier(), dependencies, newConfiguration.getGraphKey(),
             newConfiguration.getRpcTimeout(), newConfiguration.getUpdateInterval());
         final var managerStart = manager.start();
         managerStart.addListener(() -> enableChannel(future, Futures.getUnchecked(managerStart)),
@@ -224,7 +222,7 @@ final class PCEPTopologyProvider extends DefaultTopologyReference {
 
         negotiatorFactory = new TopologyPCEPSessionNegotiatorFactory(manager, currentConfig.getTimerProposal(),
             currentConfig.getCapabilities(), currentConfig.getMaxUnknownMessages(), currentConfig.getTls(),
-            dependencies.getDataBroker(), instanceIdentifier);
+            dependencies.getDataBroker(), getInstanceIdentifier());
 
         LOG.info("PCEP Topology Provider {} starting server channel", topologyId());
         final var channelFuture = dependencies.getPCEPDispatcher().createServer(currentConfig.getAddress(),
@@ -243,8 +241,8 @@ final class PCEPTopologyProvider extends DefaultTopologyReference {
 
         // Register RPCs
         final RpcProviderService rpcRegistry = dependencies.getRpcProviderRegistry();
-        elementReg = new TopologyRPCs(manager).register(rpcRegistry, instanceIdentifier);
-        networkReg = new TopologyProgramming(scheduler, manager).register(rpcRegistry, instanceIdentifier);
+        elementReg = new TopologyRPCs(manager).register(rpcRegistry, getInstanceIdentifier());
+        networkReg = new TopologyProgramming(scheduler, manager).register(rpcRegistry, getInstanceIdentifier());
 
         // We are now completely initialized
         LOG.info("PCEP Topology Provider {} enabled", topologyId());
@@ -315,6 +313,6 @@ final class PCEPTopologyProvider extends DefaultTopologyReference {
     }
 
     private @NonNull String topologyId() {
-        return TopologyUtils.friendlyId(instanceIdentifier);
+        return TopologyUtils.friendlyId(getInstanceIdentifier());
     }
 }
