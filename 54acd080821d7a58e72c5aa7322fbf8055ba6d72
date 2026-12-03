@@ -33,6 +33,24 @@
       "message": "getPrefixLength() returns whole bytes and serializePrefixField() drops the bit-length byte, so 10.0.0.0/25 and 10.0.0.0/32 both get the same key and overwrite each other. Labels used to keep them apart by accident. Could this use Ipv4Util/Ipv6Util.writeMinimalPrefix() instead? It yields identical keys for byte-aligned prefixes, so the new test constants stay valid. A /25 vs /32 test would cover it.",
       "revId": "54acd080821d7a58e72c5aa7322fbf8055ba6d72",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "fbd0e4ec_735eb0ee",
+        "filename": "bgp/extensions/labeled-unicast/src/main/java/org/opendaylight/protocol/bgp/labeled/unicast/AbstractLabeledUnicastRIBSupport.java",
+        "patchSetId": 9
+      },
+      "lineNbr": 122,
+      "author": {
+        "id": 8449
+      },
+      "writtenOn": "2026-12-03T11:11:12Z",
+      "side": 1,
+      "message": "Thanks. This happens on master too, so I have created a separate task for it: https://lf-opendaylight.atlassian.net/browse/BGPCEP-1135\nI would rather fix it there, because it needs a wider rework of this code than fits in this change.",
+      "parentUuid": "9ed20dfd_3b729c78",
+      "revId": "54acd080821d7a58e72c5aa7322fbf8055ba6d72",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     }
   ]
 }
