@@ -23,6 +23,7 @@ import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.inet
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.inet.rev180329.ipv6.prefixes.destination.ipv6.Ipv6PrefixesBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.inet.rev180329.update.attributes.mp.reach.nlri.advertized.routes.destination.type.DestinationIpv4CaseBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.inet.rev180329.update.attributes.mp.reach.nlri.advertized.routes.destination.type.DestinationIpv6CaseBuilder;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.PathId;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.Update;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.UpdateBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.open.message.BgpParameters;
@@ -74,6 +75,11 @@ final class PeerUtil {
     }
 
     static MpReachNlri createMpReachNlri(final IpAddressNoZone nextHop, final List<IpPrefix> prefixes) {
+        return createMpReachNlri(nextHop, prefixes, PathIdUtil.NON_PATH_ID);
+    }
+
+    static MpReachNlri createMpReachNlri(final IpAddressNoZone nextHop, final List<IpPrefix> prefixes,
+            final PathId pathId) {
         final AddressFamily afi;
         final CNextHop cNextHop;
         final DestinationType destinationType;
@@ -85,7 +91,7 @@ final class PeerUtil {
             destinationType = new DestinationIpv4CaseBuilder().setDestinationIpv4(
                     new DestinationIpv4Builder().setIpv4Prefixes(prefixes.stream()
                             .map(prefix -> new Ipv4PrefixesBuilder()
-                                    .setPathId(PathIdUtil.NON_PATH_ID)
+                                    .setPathId(pathId)
                                     .setPrefix(new Ipv4Prefix(prefix.getIpv4Prefix())).build())
                             .collect(Collectors.toList()))
                             .build()).build();
@@ -97,7 +103,7 @@ final class PeerUtil {
             destinationType = new DestinationIpv6CaseBuilder().setDestinationIpv6(
                     new DestinationIpv6Builder().setIpv6Prefixes(prefixes.stream()
                             .map(prefix -> new Ipv6PrefixesBuilder()
-                                    .setPathId(PathIdUtil.NON_PATH_ID)
+                                    .setPathId(pathId)
                                     .setPrefix(new Ipv6Prefix(prefix.getIpv6Prefix())).build())
                             .collect(Collectors.toList()))
                             .build()).build();

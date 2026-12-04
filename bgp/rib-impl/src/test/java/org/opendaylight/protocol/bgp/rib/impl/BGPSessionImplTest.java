@@ -10,6 +10,7 @@ package org.opendaylight.protocol.bgp.rib.impl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -23,6 +24,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.opendaylight.protocol.bgp.rib.impl.CheckUtil.checkIdleState;
 
+import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelHandler;
@@ -34,9 +36,12 @@ import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.ServiceLoader;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -44,27 +49,43 @@ import org.opendaylight.protocol.bgp.parser.BGPDocumentedException;
 import org.opendaylight.protocol.bgp.parser.BGPError;
 import org.opendaylight.protocol.bgp.parser.BgpExtendedMessageUtil;
 import org.opendaylight.protocol.bgp.parser.BgpTableTypeImpl;
+import org.opendaylight.protocol.bgp.parser.spi.BGPExtensionConsumerContext;
+import org.opendaylight.protocol.bgp.parser.spi.PathIdUtil;
+import org.opendaylight.protocol.bgp.rib.impl.spi.BGPSessionPreferences;
 import org.opendaylight.protocol.bgp.rib.spi.BGPSessionListener;
 import org.opendaylight.protocol.bgp.rib.spi.BGPTerminationReason;
 import org.opendaylight.protocol.bgp.rib.spi.State;
 import org.opendaylight.yang.gen.v1.urn.ietf.params.xml.ns.yang.ietf.inet.types.rev130715.AsNumber;
+import org.opendaylight.yang.gen.v1.urn.ietf.params.xml.ns.yang.ietf.inet.types.rev130715.IpAddressNoZone;
+import org.opendaylight.yang.gen.v1.urn.ietf.params.xml.ns.yang.ietf.inet.types.rev130715.IpPrefix;
 import org.opendaylight.yang.gen.v1.urn.ietf.params.xml.ns.yang.ietf.inet.types.rev130715.Ipv4AddressNoZone;
+import org.opendaylight.yang.gen.v1.urn.ietf.params.xml.ns.yang.ietf.inet.types.rev130715.Ipv4Prefix;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.inet.rev180329.ipv4.prefixes.destination.ipv4.Ipv4Prefixes;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.inet.rev180329.update.attributes.mp.reach.nlri.advertized.routes.destination.type.DestinationIpv4Case;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.Notify;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.NotifyBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.Open;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.OpenBuilder;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.PathId;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.ProtocolVersion;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.Update;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.UpdateBuilder;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.open.message.BgpParameters;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.open.message.BgpParametersBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.open.message.bgp.parameters.OptionalCapabilities;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.open.message.bgp.parameters.OptionalCapabilitiesBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.open.message.bgp.parameters.optional.capabilities.CParametersBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.message.rev200120.open.message.bgp.parameters.optional.capabilities.c.parameters.As4BytesCapabilityBuilder;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.AttributesReach;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.BgpTableType;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.CParameters1Builder;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.SendReceive;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.AddPathCapabilityBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.GracefulRestartCapabilityBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.MultiprotocolCapabilityBuilder;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.add.path.capability.AddressFamiliesBuilder;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.types.rev200120.BgpId;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.types.rev200120.BgpOrigin;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.types.rev200120.Ipv4AddressFamily;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.types.rev200120.UnicastSubsequentAddressFamily;
 import org.opendaylight.yangtools.binding.Notification;
@@ -78,6 +99,7 @@ class BGPSessionImplTest {
     private static final Ipv4AddressNoZone BGP_ID = new Ipv4AddressNoZone("1.1.1.2");
     private static final String LOCAL_IP = "1.1.1.4";
     private static final int LOCAL_PORT = 12345;
+    private static final Ipv4Prefix PREFIX = new Ipv4Prefix("1.1.1.0/24");
 
     @Mock
     private EventLoop eventLoop;
@@ -241,5 +263,96 @@ class BGPSessionImplTest {
         verify(bgpSession).writeAndFlush(any(Notification.class));
         verify(bgpSession).terminate(any(BGPDocumentedException.class));
         verify(mockListener).onSessionTerminated(bgpSession, new BGPTerminationReason(BGPError.CEASE));
+    }
+
+    /**
+     * The neighbor does not advertise ADD-PATH Send or Both, or ODL does not advertise ADD-PATH Receive or Both, for
+     * IPv4 unicast.
+     *
+     * <p>The neighbor must not send Path Identifiers, so the UPDATE from the neighbor has none (RFC 7911 section 5).
+     * The route in that UPDATE must be read as 1.1.1.0/24 without a Path Identifier. The case Both, Send is the one
+     * from BGPCEP-705: ODL advertises Send when its add-paths config has receive set to false and send-max set.
+     */
+    @ParameterizedTest
+    @CsvSource({"Both, Send", "Send, Send", "Receive, Send", "Receive, Receive", "Receive, Both"})
+    void testWithoutPathId(final SendReceive remoteAddPath, final SendReceive localAddPath) throws Exception {
+        // The route has Path Identifier 0, so the serializer writes no Path Identifier
+        final var route = decodeRoute(remoteAddPath, localAddPath, PathIdUtil.NON_PATH_ID);
+        assertEquals(PREFIX, route.getPrefix());
+        assertNull(route.getPathId());
+    }
+
+    /**
+     * The neighbor advertises ADD-PATH Send or Both and ODL advertises ADD-PATH Receive or Both for IPv4 unicast.
+     *
+     * <p>ODL receives Path Identifiers, so the UPDATE from the neighbor has one (RFC 7911 section 5). The route in
+     * that UPDATE must be read as 1.1.1.0/24 with its Path Identifier.
+     */
+    @ParameterizedTest
+    @CsvSource({"Send, Receive", "Send, Both", "Both, Receive", "Both, Both"})
+    void testLocalAddPathReceive(final SendReceive remoteAddPath, final SendReceive localAddPath) throws Exception {
+        final var pathId = new PathId(Uint32.valueOf(5));
+        final var route = decodeRoute(remoteAddPath, localAddPath, pathId);
+        assertEquals(PREFIX, route.getPrefix());
+        assertEquals(pathId, route.getPathId());
+    }
+
+    /**
+     * Sends an UPDATE with the route 1.1.1.0/24 from the neighbor and returns the route ODL decoded from it.
+     *
+     * @param remoteAddPath the ADD-PATH mode the neighbor advertises for IPv4 unicast
+     * @param localAddPath the ADD-PATH mode ODL advertises for IPv4 unicast
+     * @param pathId the Path Identifier of the route, 0 to send the route without a Path Identifier
+     * @return the decoded route
+     */
+    private Ipv4Prefixes decodeRoute(final SendReceive remoteAddPath, final SendReceive localAddPath,
+            final PathId pathId) throws Exception {
+        final var registry = ServiceLoader.load(BGPExtensionConsumerContext.class).findFirst().orElseThrow()
+            .getMessageRegistry();
+        final var decoder = new BGPByteToMessageDecoder(registry);
+        doReturn(decoder).when(pipeline).get(BGPByteToMessageDecoder.class);
+
+        final var remoteOpen = new OpenBuilder(classicOpen)
+            .setBgpParameters(List.of(classicOpen.getBgpParameters().get(0), addPathParameters(remoteAddPath)))
+            .build();
+        // Hold time 0 so the session does not start its timers
+        final var localPreferences = new BGPSessionPreferences(AS_NUMBER, 0, new BgpId(LOCAL_IP), AS_NUMBER,
+            List.of(addPathParameters(localAddPath)));
+        // The session is created only to install its add-path setting into the decoder
+        try (var unused = new BGPSessionImpl(listener, speakerListener, remoteOpen, localPreferences, null)) {
+            final var updateBytes = Unpooled.buffer();
+            final var mpReach = PeerUtil.createMpReachNlri(new IpAddressNoZone(BGP_ID), List.of(new IpPrefix(PREFIX)),
+                pathId);
+            registry.serializeMessage(PeerUtil.createUpdate(BgpOrigin.Igp, List.of(), 100, mpReach, null), updateBytes);
+
+            final var decoded = new ArrayList<>();
+            decoder.decode(null, updateBytes, decoded);
+
+            assertEquals(1, decoded.size());
+            final var update = assertInstanceOf(Update.class, decoded.get(0));
+            final var destination = assertInstanceOf(DestinationIpv4Case.class, update.getAttributes()
+                .augmentation(AttributesReach.class).getMpReachNlri().getAdvertizedRoutes().getDestinationType());
+            final var prefixes = destination.getDestinationIpv4().getIpv4Prefixes();
+            assertEquals(1, prefixes.size());
+            return prefixes.get(0);
+        }
+    }
+
+    private BgpParameters addPathParameters(final SendReceive sendReceive) {
+        return new BgpParametersBuilder()
+            .setOptionalCapabilities(List.of(new OptionalCapabilitiesBuilder()
+                .setCParameters(new CParametersBuilder()
+                    .addAugmentation(new CParameters1Builder()
+                        .setAddPathCapability(new AddPathCapabilityBuilder()
+                            .setAddressFamilies(List.of(new AddressFamiliesBuilder()
+                                .setAfi(ipv4tt.getAfi())
+                                .setSafi(ipv4tt.getSafi())
+                                .setSendReceive(sendReceive)
+                                .build()))
+                            .build())
+                        .build())
+                    .build())
+                .build()))
+            .build();
     }
 }

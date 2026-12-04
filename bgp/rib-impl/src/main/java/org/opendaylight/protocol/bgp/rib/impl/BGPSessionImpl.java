@@ -12,6 +12,7 @@ import static java.util.Objects.requireNonNull;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.MoreObjects;
 import com.google.common.base.MoreObjects.ToStringHelper;
+import com.google.common.collect.ImmutableSet;
 import com.google.errorprone.annotations.concurrent.GuardedBy;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.netty.buffer.ByteBufUtil;
@@ -65,7 +66,9 @@ import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.mult
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.CParameters1;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.MpCapabilities;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.RouteRefresh;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.SendReceive;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.AddPathCapability;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.AddPathCapabilityBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.GracefulRestartCapability;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.LlGracefulRestartCapability;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.add.path.capability.AddressFamilies;
@@ -83,6 +86,8 @@ public class BGPSessionImpl extends SimpleChannelInboundHandler<Notification<?>>
     private static final Logger LOG = LoggerFactory.getLogger(BGPSessionImpl.class);
 
     private static final Keepalive KEEP_ALIVE = new KeepaliveBuilder().build();
+
+    private static final AddPathCapability EMPTY_ADD_PATH_CAPABILITY = new AddPathCapabilityBuilder().build();
 
     private static final int KA_TO_DEADTIMER_RATIO = 3;
 
@@ -125,13 +130,18 @@ public class BGPSessionImpl extends SimpleChannelInboundHandler<Notification<?>>
 
     public BGPSessionImpl(final BGPSessionListener listener, final Channel channel, final Open remoteOpen,
             final BGPSessionPreferences localPreferences, final BGPPeerRegistry peerRegistry) {
-        this(listener, channel, remoteOpen, localPreferences.getHoldTime(), peerRegistry);
+        this(listener, channel, remoteOpen, localPreferences.getHoldTime(), localPreferences.getParams(), peerRegistry);
+    }
+
+    public BGPSessionImpl(final BGPSessionListener listener, final Channel channel, final Open remoteOpen,
+            final int localHoldTimer, final BGPPeerRegistry peerRegistry) {
+        this(listener, channel, remoteOpen, localHoldTimer, List.of(), peerRegistry);
     }
 
     @SuppressFBWarnings(value = "MC_OVERRIDABLE_METHOD_CALL_IN_CONSTRUCTOR",
         justification = "Class not final for mocking and SpotBugs is confused by lambdas around line 200")
-    public BGPSessionImpl(final BGPSessionListener listener, final Channel channel, final Open remoteOpen,
-            final int localHoldTimer, final BGPPeerRegistry peerRegistry) {
+    private BGPSessionImpl(final BGPSessionListener listener, final Channel channel, final Open remoteOpen,
+            final int localHoldTimer, final List<BgpParameters> localParams, final BGPPeerRegistry peerRegistry) {
         this.listener = requireNonNull(listener);
         this.channel = requireNonNull(channel);
         limiter = new ChannelOutputLimiter(this);
@@ -185,9 +195,14 @@ public class BGPSessionImpl extends SimpleChannelInboundHandler<Notification<?>>
         tableTypes = tats;
         addPathTypes = addPathCapabilitiesList;
 
-        if (!addPathTypes.isEmpty()) {
-            addDecoderConstraint(MultiPathSupport.class,
-                MultiPathSupportImpl.createParserMultiPathSupport(addPathTypes));
+        // The peer may send Path Identifiers only for tables where the local side advertised Receive or Both
+        final var localReceiveTables = localAddPathReceiveTables(localParams);
+        final var parserAddPathTypes = addPathTypes.stream()
+            .filter(af -> localReceiveTables.contains(new TablesKey(af.getAfi(), af.getSafi())))
+            .toList();
+        if (!parserAddPathTypes.isEmpty()) {
+            addDecoderConstraint(MultiPathSupport.class, MultiPathSupportImpl.createParserMultiPathSupport(
+                parserAddPathTypes));
         }
 
         if (holdTimerValue != 0) {
@@ -197,6 +212,23 @@ public class BGPSessionImpl extends SimpleChannelInboundHandler<Notification<?>>
         bgpId = remoteOpen.getBgpIdentifier();
         sessionState.advertizeCapabilities(holdTimerValue, channel.remoteAddress(), channel.localAddress(),
                 tableTypes, bgpParameters);
+    }
+
+    /**
+     * Returns the tables for which the local side advertised the ADD-PATH capability with Receive or Both.
+     *
+     * <p>RFC 7911 section 5 allows the peer to send Path Identifiers only for these tables.
+     *
+     * @param localParams the parameters the local side advertised
+     * @return the table keys
+     */
+    private static Set<TablesKey> localAddPathReceiveTables(final List<BgpParameters> localParams) {
+        final var addPathCapability = findSingleCapability(localParams, "Local ADD-PATH",
+            CParameters1::getAddPathCapability, EMPTY_ADD_PATH_CAPABILITY);
+        return addPathCapability.nonnullAddressFamilies().stream()
+            .filter(af -> af.getSendReceive() == SendReceive.Receive || af.getSendReceive() == SendReceive.Both)
+            .map(af -> new TablesKey(af.getAfi(), af.getSafi()))
+            .collect(ImmutableSet.toImmutableSet());
     }
 
     private static <T extends ChildOf<MpCapabilities>> T findSingleCapability(
