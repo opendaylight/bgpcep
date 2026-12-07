@@ -228,6 +228,7 @@ public class Bgpcep1094Test extends AbstractRIBTestSetup {
         doReturn(Set.of(new BgpTableTypeImpl(Ipv4AddressFamily.VALUE, UnicastSubsequentAddressFamily.VALUE)))
             .when(session).getAdvertisedTableTypes();
         doReturn(List.of()).when(session).getAdvertisedAddPathTableTypes();
+        doReturn(Set.of()).when(session).getAddPathSendTables();
         doReturn(GracefulRestartUtil.EMPTY_GR_CAPABILITY).when(session).getAdvertisedGracefulRestartCapability();
         doReturn(GracefulRestartUtil.EMPTY_LLGR_CAPABILITY).when(session).getAdvertisedLlGracefulRestartCapability();
         return AbstractAddPathTest.configurePeer(tableRegistry, new Ipv4AddressNoZone("127.0.0.3"),

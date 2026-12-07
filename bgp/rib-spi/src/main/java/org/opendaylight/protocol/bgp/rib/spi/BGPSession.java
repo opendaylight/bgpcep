@@ -18,9 +18,11 @@ import org.opendaylight.protocol.bgp.parser.spi.PeerConstraint;
 import org.opendaylight.yang.gen.v1.urn.ietf.params.xml.ns.yang.ietf.inet.types.rev130715.AsNumber;
 import org.opendaylight.yang.gen.v1.urn.ietf.params.xml.ns.yang.ietf.inet.types.rev130715.Ipv4Address;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.BgpTableType;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.SendReceive;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.GracefulRestartCapability;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.LlGracefulRestartCapability;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.add.path.capability.AddressFamilies;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.rib.rev180329.rib.TablesKey;
 
 /**
  * BGP Session represents the finite state machine in BGP, including timers and its purpose is to create a BGP
@@ -56,6 +58,17 @@ public interface BGPSession extends AutoCloseable, ChannelInboundHandler {
      * @return AddPathTables supported
      */
     @NonNull List<AddressFamilies> getAdvertisedAddPathTableTypes();
+
+    /**
+     * Return the tables for which the local side may send Path Identifiers to the peer.
+     *
+     * <p>These are the tables where the local side advertised ADD-PATH {@link SendReceive#Send} or
+     * {@link SendReceive#Both} and the peer advertised {@link SendReceive#Receive} or {@link SendReceive#Both}, as
+     * RFC 7911 section 5 requires.
+     *
+     * @return the table keys
+     */
+    @NonNull Set<TablesKey> getAddPathSendTables();
 
     /**
      * Return advertised graceful capability containing the list of tables which the peer has advertised to support,

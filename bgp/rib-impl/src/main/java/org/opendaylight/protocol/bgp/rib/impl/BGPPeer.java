@@ -140,7 +140,8 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
     @GuardedBy("this")
     private EffectiveRibInWriter effRibInWriter;
     private Registration rpcRegistration;
-    private ImmutableMap<TablesKey, SendReceive> addPathTableMaps = ImmutableMap.of();
+    @GuardedBy("this")
+    private ImmutableSet<TablesKey> addPathSendTables = ImmutableSet.of();
     // FIXME: This is for supportsTable() -- a trivial behavior thing, where 'peer-down' type states always return false
     private boolean sessionUp;
 
@@ -423,7 +424,7 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
             .collect(ImmutableSet.toImmutableSet());
         tables = newTables;
 
-        addPathTableMaps = mapTableTypesFamilies(addPathTablesType);
+        addPathSendTables = ImmutableSet.copyOf(session.getAddPathSendTables());
         if (localRestarting) {
             onLocalRestartUp();
             return;
@@ -433,7 +434,8 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
         if (peerRestarting) {
             onPeerRestartUp();
         } else {
-            onRegularUp();
+            final var addPathTableMaps = mapTableTypesFamilies(addPathTablesType);
+            onRegularUp(addPathTableMaps);
         }
     }
 
@@ -484,7 +486,7 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
     }
 
     @GuardedBy("this")
-    private void onRegularUp() {
+    private void onRegularUp(final Map<TablesKey, SendReceive> addPathTableMaps) {
         final var peerId = RouterIds.createPeerId(currentSession.getBgpId());
         final var peerPath = setPeerId(peerId);
 
@@ -705,7 +707,7 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
             effRibInWriter.close();
         }
         tables = ImmutableSet.of();
-        addPathTableMaps = ImmutableMap.of();
+        addPathSendTables = ImmutableSet.of();
         final var future = removePeer();
         localRestarting = false;
         peerRestartTime = 0;
@@ -757,13 +759,13 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
         releaseConnection(true);
     }
 
-    // FIXME: justification?
-    @SuppressFBWarnings("IS2_INCONSISTENT_SYNC")
     @Override
-    public SendReceive getSupportedAddPathTables(final TablesKey tableKey) {
-        return addPathTableMaps.get(tableKey);
+    public synchronized boolean supportsAddPathSupported(final TablesKey tableKey) {
+        return addPathSendTables.contains(tableKey);
     }
 
+    // FIXME: sessionUp and tables are read here without the lock
+    @SuppressFBWarnings("IS2_INCONSISTENT_SYNC")
     @Override
     public boolean supportsTable(final TablesKey tableKey) {
         return sessionUp && getAfiSafisAdvertized().contains(tableKey) && tables.contains(tableKey);

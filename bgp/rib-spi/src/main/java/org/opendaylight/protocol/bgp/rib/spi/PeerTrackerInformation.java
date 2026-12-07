@@ -10,7 +10,6 @@ package org.opendaylight.protocol.bgp.rib.spi;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.opendaylight.yang.gen.v1.urn.ietf.params.xml.ns.yang.ietf.inet.types.rev130715.AsNumber;
-import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.SendReceive;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.rib.rev180329.PeerId;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.rib.rev180329.PeerRole;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.rib.rev180329.rib.TablesKey;
@@ -32,23 +31,9 @@ public interface PeerTrackerInformation {
      * Returns if peer supports Additional Path for specific table.
      *
      * @param tableKey table
-     * @return true if Additional Path is supported for defined table
+     * @return true if Additional Path is supported for defined table, so Path Identifiers may be sent to the peer
      */
-    default boolean supportsAddPathSupported(final TablesKey tableKey) {
-        return switch (getSupportedAddPathTables(tableKey)) {
-            case null -> false;
-            case Both, Receive -> true;
-            case Send -> false;
-        };
-    }
-
-    /**
-     * Returns AddPath support configuration if supported, otherwise null.
-     *
-     * @param tableKey table
-     * @return AddPath support configuration if supported, otherwise null
-     */
-    @Nullable SendReceive getSupportedAddPathTables(TablesKey tableKey);
+    boolean supportsAddPathSupported(TablesKey tableKey);
 
     /**
      * Returns true if we have advertized support for a table, i.e. any prefix from this table should

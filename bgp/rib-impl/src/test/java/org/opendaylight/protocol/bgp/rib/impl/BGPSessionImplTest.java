@@ -37,6 +37,7 @@ import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ServiceLoader;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,7 @@ import org.opendaylight.protocol.bgp.parser.BGPError;
 import org.opendaylight.protocol.bgp.parser.BgpExtendedMessageUtil;
 import org.opendaylight.protocol.bgp.parser.BgpTableTypeImpl;
 import org.opendaylight.protocol.bgp.parser.spi.BGPExtensionConsumerContext;
+import org.opendaylight.protocol.bgp.parser.spi.MessageRegistry;
 import org.opendaylight.protocol.bgp.parser.spi.PathIdUtil;
 import org.opendaylight.protocol.bgp.rib.impl.spi.BGPSessionPreferences;
 import org.opendaylight.protocol.bgp.rib.spi.BGPSessionListener;
@@ -84,6 +86,7 @@ import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.mult
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.GracefulRestartCapabilityBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.MultiprotocolCapabilityBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.add.path.capability.AddressFamiliesBuilder;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.rib.rev180329.rib.TablesKey;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.types.rev200120.BgpId;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.types.rev200120.BgpOrigin;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.types.rev200120.Ipv4AddressFamily;
@@ -100,6 +103,8 @@ class BGPSessionImplTest {
     private static final String LOCAL_IP = "1.1.1.4";
     private static final int LOCAL_PORT = 12345;
     private static final Ipv4Prefix PREFIX = new Ipv4Prefix("1.1.1.0/24");
+    private static final TablesKey IPV4_TABLE = new TablesKey(Ipv4AddressFamily.VALUE,
+        UnicastSubsequentAddressFamily.VALUE);
 
     @Mock
     private EventLoop eventLoop;
@@ -298,6 +303,33 @@ class BGPSessionImplTest {
     }
 
     /**
+     * The neighbor advertises ADD-PATH Receive or Both and ODL advertises ADD-PATH Send or Both for IPv4 unicast.
+     *
+     * <p>ODL may send Path Identifiers to the neighbor for IPv4 unicast (RFC 7911 section 5).
+     */
+    @ParameterizedTest
+    @CsvSource({"Receive, Send", "Receive, Both", "Both, Send", "Both, Both"})
+    void testSendWithPathId(final SendReceive remoteAddPath, final SendReceive localAddPath) {
+        try (var session = createSession(remoteAddPath, localAddPath, new BGPByteToMessageDecoder(loadRegistry()))) {
+            assertEquals(Set.of(IPV4_TABLE), session.getAddPathSendTables());
+        }
+    }
+
+    /**
+     * The neighbor advertises ADD-PATH Send or ODL advertises ADD-PATH Receive for IPv4 unicast.
+     *
+     * <p>ODL must not send Path Identifiers to the neighbor (RFC 7911 section 5). The case Both, Receive is the one
+     * where ODL has a global send-max but the neighbor config has only receive set to true.
+     */
+    @ParameterizedTest
+    @CsvSource({"Send, Send", "Send, Receive", "Send, Both", "Receive, Receive", "Both, Receive"})
+    void testSendWithoutPathId(final SendReceive remoteAddPath, final SendReceive localAddPath) {
+        try (var session = createSession(remoteAddPath, localAddPath, new BGPByteToMessageDecoder(loadRegistry()))) {
+            assertEquals(Set.of(), session.getAddPathSendTables());
+        }
+    }
+
+    /**
      * Sends an UPDATE with the route 1.1.1.0/24 from the neighbor and returns the route ODL decoded from it.
      *
      * @param remoteAddPath the ADD-PATH mode the neighbor advertises for IPv4 unicast
@@ -307,19 +339,10 @@ class BGPSessionImplTest {
      */
     private Ipv4Prefixes decodeRoute(final SendReceive remoteAddPath, final SendReceive localAddPath,
             final PathId pathId) throws Exception {
-        final var registry = ServiceLoader.load(BGPExtensionConsumerContext.class).findFirst().orElseThrow()
-            .getMessageRegistry();
+        final var registry = loadRegistry();
         final var decoder = new BGPByteToMessageDecoder(registry);
-        doReturn(decoder).when(pipeline).get(BGPByteToMessageDecoder.class);
-
-        final var remoteOpen = new OpenBuilder(classicOpen)
-            .setBgpParameters(List.of(classicOpen.getBgpParameters().get(0), addPathParameters(remoteAddPath)))
-            .build();
-        // Hold time 0 so the session does not start its timers
-        final var localPreferences = new BGPSessionPreferences(AS_NUMBER, 0, new BgpId(LOCAL_IP), AS_NUMBER,
-            List.of(addPathParameters(localAddPath)));
         // The session is created only to install its add-path setting into the decoder
-        try (var unused = new BGPSessionImpl(listener, speakerListener, remoteOpen, localPreferences, null)) {
+        try (var unused = createSession(remoteAddPath, localAddPath, decoder)) {
             final var updateBytes = Unpooled.buffer();
             final var mpReach = PeerUtil.createMpReachNlri(new IpAddressNoZone(BGP_ID), List.of(new IpPrefix(PREFIX)),
                 pathId);
@@ -336,6 +359,30 @@ class BGPSessionImplTest {
             assertEquals(1, prefixes.size());
             return prefixes.get(0);
         }
+    }
+
+    /**
+     * Creates a session where the neighbor and ODL advertise the given ADD-PATH modes for IPv4 unicast.
+     *
+     * @param remoteAddPath the ADD-PATH mode the neighbor advertises for IPv4 unicast
+     * @param localAddPath the ADD-PATH mode ODL advertises for IPv4 unicast
+     * @param decoder the decoder the session installs its add-path setting into
+     * @return the session
+     */
+    private BGPSessionImpl createSession(final SendReceive remoteAddPath, final SendReceive localAddPath,
+            final BGPByteToMessageDecoder decoder) {
+        final var remoteOpen = new OpenBuilder(classicOpen)
+            .setBgpParameters(List.of(classicOpen.getBgpParameters().get(0), addPathParameters(remoteAddPath)))
+            .build();
+        // Hold time 0 so the session does not start its timers
+        final var localPreferences = new BGPSessionPreferences(AS_NUMBER, 0, new BgpId(LOCAL_IP), AS_NUMBER,
+            List.of(addPathParameters(localAddPath)));
+        doReturn(decoder).when(pipeline).get(BGPByteToMessageDecoder.class);
+        return new BGPSessionImpl(listener, speakerListener, remoteOpen, localPreferences, null);
+    }
+
+    private static MessageRegistry loadRegistry() {
+        return ServiceLoader.load(BGPExtensionConsumerContext.class).findFirst().orElseThrow().getMessageRegistry();
     }
 
     private BgpParameters addPathParameters(final SendReceive sendReceive) {

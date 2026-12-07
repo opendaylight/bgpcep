@@ -88,6 +88,7 @@ public class Bgpcep1080Test extends AbstractRIBTestSetup {
         doReturn(Set.<BgpTableType>of()).when(session).getAdvertisedTableTypes();
         doReturn(new Ipv4Address("1.1.1.1")).when(session).getBgpId();
         doReturn(List.<AddressFamilies>of()).when(session).getAdvertisedAddPathTableTypes();
+        doReturn(Set.<TablesKey>of()).when(session).getAddPathSendTables();
         doReturn(GracefulRestartUtil.EMPTY_GR_CAPABILITY).when(session).getAdvertisedGracefulRestartCapability();
         doReturn(GracefulRestartUtil.EMPTY_LLGR_CAPABILITY).when(session).getAdvertisedLlGracefulRestartCapability();
         peer.onSessionUp(session);

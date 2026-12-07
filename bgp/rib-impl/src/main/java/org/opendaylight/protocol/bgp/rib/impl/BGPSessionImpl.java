@@ -117,6 +117,7 @@ public class BGPSessionImpl extends SimpleChannelInboundHandler<Notification<?>>
 
     private final Set<BgpTableType> tableTypes;
     private final List<AddressFamilies> addPathTypes;
+    private final Set<TablesKey> addPathSendTables;
     private final long holdTimerNanos;
     private final long keepAliveNanos;
     private final AsNumber asNumber;
@@ -195,8 +196,11 @@ public class BGPSessionImpl extends SimpleChannelInboundHandler<Notification<?>>
         tableTypes = tats;
         addPathTypes = addPathCapabilitiesList;
 
+        final var localAddPathCapability = findSingleCapability(localParams, "Local ADD-PATH",
+            CParameters1::getAddPathCapability, EMPTY_ADD_PATH_CAPABILITY);
+
         // The peer may send Path Identifiers only for tables where the local side advertised Receive or Both
-        final var localReceiveTables = localAddPathReceiveTables(localParams);
+        final var localReceiveTables = localAddPathTables(localAddPathCapability, SendReceive.Receive);
         final var parserAddPathTypes = addPathTypes.stream()
             .filter(af -> localReceiveTables.contains(new TablesKey(af.getAfi(), af.getSafi())))
             .toList();
@@ -204,6 +208,15 @@ public class BGPSessionImpl extends SimpleChannelInboundHandler<Notification<?>>
             addDecoderConstraint(MultiPathSupport.class, MultiPathSupportImpl.createParserMultiPathSupport(
                 parserAddPathTypes));
         }
+
+        // The local side may send Path Identifiers only for tables where it advertised Send or Both and the peer
+        // advertised Receive or Both
+        final var localSendTables = localAddPathTables(localAddPathCapability, SendReceive.Send);
+        addPathSendTables = addPathTypes.stream()
+            .filter(af -> af.getSendReceive() == SendReceive.Receive || af.getSendReceive() == SendReceive.Both)
+            .map(af -> new TablesKey(af.getAfi(), af.getSafi()))
+            .filter(localSendTables::contains)
+            .collect(ImmutableSet.toImmutableSet());
 
         if (holdTimerValue != 0) {
             channel.eventLoop().schedule(this::handleHoldTimer, holdTimerNanos, TimeUnit.NANOSECONDS);
@@ -215,19 +228,17 @@ public class BGPSessionImpl extends SimpleChannelInboundHandler<Notification<?>>
     }
 
     /**
-     * Returns the tables for which the local side advertised the ADD-PATH capability with {@link SendReceive#Receive}
-     * or {@link SendReceive#Both}.
+     * Returns the tables for which the local side advertised the ADD-PATH capability with the given mode or
+     * {@link SendReceive#Both}.
      *
-     * <p>RFC 7911 section 5 allows the peer to send Path Identifiers only for these tables.
-     *
-     * @param localParams the parameters the local side advertised
+     * @param addPathCapability the ADD-PATH capability the local side advertised
+     * @param mode {@link SendReceive#Send} or {@link SendReceive#Receive}
      * @return the table keys
      */
-    private static Set<TablesKey> localAddPathReceiveTables(final List<BgpParameters> localParams) {
-        final var addPathCapability = findSingleCapability(localParams, "Local ADD-PATH",
-            CParameters1::getAddPathCapability, EMPTY_ADD_PATH_CAPABILITY);
+    private static Set<TablesKey> localAddPathTables(final AddPathCapability addPathCapability,
+            final SendReceive mode) {
         return addPathCapability.nonnullAddressFamilies().stream()
-            .filter(af -> af.getSendReceive() == SendReceive.Receive || af.getSendReceive() == SendReceive.Both)
+            .filter(af -> af.getSendReceive() == mode || af.getSendReceive() == SendReceive.Both)
             .map(af -> new TablesKey(af.getAfi(), af.getSafi()))
             .collect(ImmutableSet.toImmutableSet());
     }
@@ -537,6 +548,11 @@ public class BGPSessionImpl extends SimpleChannelInboundHandler<Notification<?>>
     @Override
     public List<AddressFamilies> getAdvertisedAddPathTableTypes() {
         return addPathTypes;
+    }
+
+    @Override
+    public Set<TablesKey> getAddPathSendTables() {
+        return addPathSendTables;
     }
 
     @Override

@@ -9,6 +9,7 @@ package org.opendaylight.protocol.bgp.rib.impl;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -26,13 +27,17 @@ import java.net.InetSocketAddress;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.ServiceLoader;
 import java.util.concurrent.TimeUnit;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.Mock;
 import org.opendaylight.mdsal.common.api.LogicalDatastoreType;
 import org.opendaylight.protocol.bgp.parser.BGPDocumentedException;
 import org.opendaylight.protocol.bgp.parser.BGPError;
 import org.opendaylight.protocol.bgp.parser.impl.message.update.LocalPreferenceAttributeParser;
+import org.opendaylight.protocol.bgp.parser.spi.BGPExtensionConsumerContext;
+import org.opendaylight.protocol.bgp.rib.impl.spi.BGPSessionPreferences;
 import org.opendaylight.protocol.bgp.rib.spi.RIBQNames;
 import org.opendaylight.yang.gen.v1.urn.ietf.params.xml.ns.yang.ietf.inet.types.rev130715.IpAddressNoZone;
 import org.opendaylight.yang.gen.v1.urn.ietf.params.xml.ns.yang.ietf.inet.types.rev130715.Ipv4AddressNoZone;
@@ -58,12 +63,17 @@ import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.mess
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.AttributesUnreachBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.CParameters1Builder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.RouteRefreshBuilder;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.SendReceive;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.attributes.unreach.MpUnreachNlriBuilder;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.AddPathCapabilityBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.MultiprotocolCapabilityBuilder;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.multiprotocol.rev180329.mp.capabilities.add.path.capability.AddressFamiliesBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.rib.rev180329.ApplicationRibId;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.rib.rev180329.PeerRole;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.rib.rev180329.bgp.rib.rib.LocRib;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.rib.rev180329.rib.Tables;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.rib.rev180329.rib.TablesKey;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.types.rev200120.BgpId;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.types.rev200120.BgpOrigin;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.types.rev200120.Ipv4AddressFamily;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.params.xml.ns.yang.bgp.types.rev200120.Ipv6AddressFamily;
@@ -81,6 +91,13 @@ import org.opendaylight.yangtools.yang.data.tree.api.ModificationType;
 
 // FIXME: Migrate to JUnit5 when MDSAL is migrated or rework the test
 public class PeerTest extends AbstractRIBTestSetup {
+    private static final TablesKey IPV4_TABLE = new TablesKey(Ipv4AddressFamily.VALUE,
+        UnicastSubsequentAddressFamily.VALUE);
+
+    @Mock
+    private Channel addPathChannel;
+    @Mock
+    private ChannelPipeline addPathPipeline;
 
     private final IpAddressNoZone neighborAddress = new IpAddressNoZone(new Ipv4AddressNoZone("127.0.0.1"));
     private ApplicationPeer peer;
@@ -211,6 +228,78 @@ public class PeerTest extends AbstractRIBTestSetup {
                 .setSafi(UnicastSubsequentAddressFamily.VALUE).build());
         assertEquals(2, routes.size());
         classic.releaseConnection();
+    }
+
+    /**
+     * The neighbor advertises ADD-PATH Both and ODL advertises ADD-PATH Receive for IPv4 unicast.
+     *
+     * <p>ODL must not send Path Identifiers to the neighbor (RFC 7911 section 5). This is the case where ODL has a
+     * global send-max but the neighbor config has only receive set to true.
+     */
+    @Test
+    public void testSendWithoutPathId() {
+        final var testingPeer = AbstractAddPathTest.configurePeer(tableRegistry,
+            neighborAddress.getIpv4AddressNoZone(), getRib(), null, PeerRole.Ibgp, new StrictBGPPeerRegistry());
+        final var decoder = new BGPByteToMessageDecoder(ServiceLoader.load(BGPExtensionConsumerContext.class)
+            .findFirst().orElseThrow().getMessageRegistry());
+        doReturn(addPathPipeline).when(addPathChannel).pipeline();
+        doReturn(addPathPipeline).when(addPathPipeline).addLast(any(ChannelHandler.class));
+        doReturn(decoder).when(addPathPipeline).get(BGPByteToMessageDecoder.class);
+        doReturn(Boolean.TRUE).when(addPathChannel).isWritable();
+        // The promise never completes, so listeners the session adds to it never run
+        final var promise = new DefaultChannelPromise(addPathChannel);
+        doReturn(promise).when(addPathChannel).writeAndFlush(any(Notification.class));
+        doReturn(promise).when(addPathChannel).close();
+        doCallRealMethod().when(addPathChannel).toString();
+        doReturn(new InetSocketAddress("localhost", 12345)).when(addPathChannel).remoteAddress();
+        doReturn(new InetSocketAddress("localhost", 12345)).when(addPathChannel).localAddress();
+
+        final var remoteOpen = new OpenBuilder()
+            .setBgpIdentifier(new Ipv4AddressNoZone("1.1.1.1"))
+            .setHoldTimer(Uint16.valueOf(50))
+            .setMyAsNumber(Uint16.valueOf(72))
+            .setBgpParameters(List.of(new BgpParametersBuilder()
+                .setOptionalCapabilities(List.of(new OptionalCapabilitiesBuilder()
+                    .setCParameters(new CParametersBuilder()
+                        .addAugmentation(new CParameters1Builder()
+                            .setMultiprotocolCapability(new MultiprotocolCapabilityBuilder()
+                                .setAfi(Ipv4AddressFamily.VALUE)
+                                .setSafi(UnicastSubsequentAddressFamily.VALUE)
+                                .build())
+                            .build())
+                        .build())
+                    .build()))
+                .build(), addPathParameters(SendReceive.Both)))
+            .build();
+        // Hold time 0 so the session does not start its timers
+        final var localPreferences = new BGPSessionPreferences(AbstractAddPathTest.AS_NUMBER, 0,
+            new BgpId(AbstractAddPathTest.RIB_ID), AbstractAddPathTest.AS_NUMBER,
+            List.of(addPathParameters(SendReceive.Receive)));
+        testingPeer.onSessionUp(new BGPSessionImpl(testingPeer, addPathChannel, remoteOpen, localPreferences, null));
+        try {
+            assertFalse("ODL advertised ADD-PATH Receive, so it must not send Path Identifiers to the neighbor",
+                testingPeer.supportsAddPathSupported(IPV4_TABLE));
+        } finally {
+            testingPeer.releaseConnection();
+        }
+    }
+
+    private static BgpParameters addPathParameters(final SendReceive sendReceive) {
+        return new BgpParametersBuilder()
+            .setOptionalCapabilities(List.of(new OptionalCapabilitiesBuilder()
+                .setCParameters(new CParametersBuilder()
+                    .addAugmentation(new CParameters1Builder()
+                        .setAddPathCapability(new AddPathCapabilityBuilder()
+                            .setAddressFamilies(List.of(new AddressFamiliesBuilder()
+                                .setAfi(Ipv4AddressFamily.VALUE)
+                                .setSafi(UnicastSubsequentAddressFamily.VALUE)
+                                .setSendReceive(sendReceive)
+                                .build()))
+                            .build())
+                        .build())
+                    .build())
+                .build()))
+            .build();
     }
 
     private void mockSession() {
