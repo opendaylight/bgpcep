@@ -25,7 +25,6 @@ import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.MoreExecutors;
 import com.google.errorprone.annotations.concurrent.GuardedBy;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -143,6 +142,7 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
     @GuardedBy("this")
     private ImmutableSet<TablesKey> addPathSendTables = ImmutableSet.of();
     // FIXME: This is for supportsTable() -- a trivial behavior thing, where 'peer-down' type states always return false
+    @GuardedBy("this")
     private boolean sessionUp;
 
     // FIXME: separate BGPGracelfulRestartState state object(s)?
@@ -764,10 +764,8 @@ public final class BGPPeer extends AbstractPeer implements BGPSessionListener {
         return addPathSendTables.contains(tableKey);
     }
 
-    // FIXME: sessionUp and tables are read here without the lock
-    @SuppressFBWarnings("IS2_INCONSISTENT_SYNC")
     @Override
-    public boolean supportsTable(final TablesKey tableKey) {
+    public synchronized boolean supportsTable(final TablesKey tableKey) {
         return sessionUp && getAfiSafisAdvertized().contains(tableKey) && tables.contains(tableKey);
     }
 
