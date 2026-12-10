@@ -94,7 +94,12 @@ class TestBgpAppPeerPrefixCount:
         """
         )
     )
-    def test_bgp_app_single_peer_prfix_count(self, allure_step_with_separate_logging):
+    def test_bgp_app_single_peer_prfix_count(
+        self,
+        allure_step_with_separate_logging,
+        configure_bgp_peers,
+        configure_bgp_application_peer,
+    ):
         with allure_step_with_separate_logging(
             "step_check_for_empty_topology_before_starting"
         ):
@@ -104,22 +109,17 @@ class TestBgpAppPeerPrefixCount:
                 120, 1, prefix_counting.check_ipv4_topology_is_empty
             )
 
-        with allure_step_with_separate_logging(
-            "step_reconfigure_odl_to_accept_connections"
-        ):
-            # Configure BGP peer module with initiate-connection set to false.
-            bgp.set_bgp_neighbour(
-                ip=TOOLS_IP,
-                holdtime=HOLDTIME,
-                rib_instance=RIB_INSTANCE,
-                passive_mode=True,
-            )
+        # Configure BGP peer module with initiate-connection set to false.
+        configure_bgp_peers(
+            first_neighbour_ip=TOOLS_IP,
+            count=1,
+            holdtime=HOLDTIME,
+            rib_instance=RIB_INSTANCE,
+            passive_mode=True,
+        )
 
-        with allure_step_with_separate_logging(
-            "step_reconfigure_odl_to_accept_bgp_application_peer"
-        ):
-            # Configure BGP application peer module.
-            bgp.set_bgp_application_peer(ip=BGP_APP_PEER_ID, rib_instance=RIB_INSTANCE)
+        # Configure BGP application peer module.
+        configure_bgp_application_peer(ip=BGP_APP_PEER_ID, rib_instance=RIB_INSTANCE)
 
         with allure_step_with_separate_logging("step_connect_bgp_peers"):
             # Start BGP peer tool
@@ -305,15 +305,3 @@ class TestBgpAppPeerPrefixCount:
                 src_file_name=BGP_PEER_LOG_FILE,
                 target_file_name="bgp_peer_reconnect.log",
             )
-
-        with allure_step_with_separate_logging("step_delete_bgp_peer_configuration"):
-            # Revert the BGP configuration to the original state: without any
-            # configured peers.
-            bgp.delete_bgp_neighbour(TOOLS_IP, rib_instance=RIB_INSTANCE)
-
-        with allure_step_with_separate_logging(
-            "step_delete_bgp_application_peer_configuration"
-        ):
-            # Revert the BGP configuration to the original state: without any
-            # configured peers.
-            bgp.delete_bgp_application_peer(ip=BGP_APP_PEER_ID)

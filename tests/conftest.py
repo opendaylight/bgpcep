@@ -16,6 +16,7 @@ import pytest
 from typing import ContextManager, Generator, Iterator, Callable, List, Optional, Set
 
 
+from libraries import bgp
 from libraries import cluster
 from libraries import infra
 from libraries.variables import variables
@@ -36,6 +37,12 @@ ODL_FEATRUES = [
     "odl-bgpcep-bmp",
     "odl-bgpcep-bmp-config-example",
 ]
+
+# Arguments bgp.delete_bgp_neighbours takes as well, so the peers a suite
+# configured are removed from the RIB and the node they were put on.
+NEIGHBOUR_DELETE_ARGS = ("rib_instance", "host")
+# The same for bgp.delete_bgp_application_peer, which takes no RIB.
+APPLICATION_PEER_DELETE_ARGS = ("host",)
 
 log = logging.getLogger(__name__)
 
@@ -565,3 +572,108 @@ def teardown_kill_all_running_pcep_pcc_mock_processes():
             r"echo 'No running instance of pcep-pcc-mock.jar.'"
         )
     )
+
+
+@pytest.fixture
+def configure_bgp_peers(allure_step_with_separate_logging):
+    """Configures BGP peers in ODL and removes them once the test ends.
+
+    Hands the test a function taking what bgp.set_bgp_neighbours takes. The
+    peers it configures are removed however the test ends, so a suite that
+    fails in the middle still leaves ODL without peers of its own behind.
+
+    The range is recorded before ODL is asked for it, so peers left by a
+    request that failed partway through are removed as well. The function
+    may be called more than once, for suites configuring peers in several
+    rounds; every range is removed, the last one first.
+
+    Args:
+        allure_step_with_separate_logging (Callable): Context manager for
+            an allure step with separate logging.
+
+    Yields:
+        Callable: Function configuring a range of BGP peers.
+    """
+    configured: list[tuple[str, int, dict]] = []
+
+    def _configure(first_neighbour_ip: str, count: int, **kwargs) -> None:
+        """Configures a range of BGP peers, and notes them for removal.
+
+        Args:
+            first_neighbour_ip (str): First address of the range.
+            count (int): Number of BGP peers to configure.
+            **kwargs: Passed on to bgp.set_bgp_neighbours.
+
+        Returns:
+            None
+        """
+        configured.append(
+            (
+                first_neighbour_ip,
+                count,
+                {k: v for k, v in kwargs.items() if k in NEIGHBOUR_DELETE_ARGS},
+            )
+        )
+        with allure_step_with_separate_logging(
+            "step_reconfigure_odl_to_accept_connections"
+        ):
+            bgp.set_bgp_neighbours(first_neighbour_ip, count, **kwargs)
+
+    try:
+        yield _configure
+    finally:
+        for first_neighbour_ip, count, delete_args in reversed(configured):
+            # Suites configuring a single peer name the step in the
+            # singular, as the Robot suites they came from did.
+            step = (
+                "step_delete_bgp_peers_configuration"
+                if count > 1
+                else "step_delete_bgp_peer_configuration"
+            )
+            with allure_step_with_separate_logging(step):
+                bgp.delete_bgp_neighbours(first_neighbour_ip, count, **delete_args)
+
+
+@pytest.fixture
+def configure_bgp_application_peer(allure_step_with_separate_logging):
+    """Configures a BGP application peer and removes it once the test ends.
+
+    Hands the test a function taking what bgp.set_bgp_application_peer
+    takes, and removes the peer however the test ends. As with
+    configure_bgp_peers, the peer is recorded before ODL is asked for it.
+
+    Args:
+        allure_step_with_separate_logging (Callable): Context manager for
+            an allure step with separate logging.
+
+    Yields:
+        Callable: Function configuring a BGP application peer.
+    """
+    configured: list[tuple[str, dict]] = []
+
+    def _configure(ip: str, **kwargs) -> None:
+        """Configures a BGP application peer, and notes it for removal.
+
+        Args:
+            ip (str): Address of the BGP application peer.
+            **kwargs: Passed on to bgp.set_bgp_application_peer.
+
+        Returns:
+            None
+        """
+        configured.append(
+            (ip, {k: v for k, v in kwargs.items() if k in APPLICATION_PEER_DELETE_ARGS})
+        )
+        with allure_step_with_separate_logging(
+            "step_reconfigure_odl_to_accept_bgp_application_peer"
+        ):
+            bgp.set_bgp_application_peer(ip, **kwargs)
+
+    try:
+        yield _configure
+    finally:
+        for ip, delete_args in reversed(configured):
+            with allure_step_with_separate_logging(
+                "step_delete_bgp_application_peer_configuration"
+            ):
+                bgp.delete_bgp_application_peer(ip, **delete_args)
