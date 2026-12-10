@@ -594,25 +594,44 @@ def configure_bgp_peers(allure_step_with_separate_logging):
     Yields:
         Callable: Function configuring a range of BGP peers.
     """
-    configured: list[tuple[str, int, dict]] = []
+    configured: list[dict] = []
 
-    def _configure(first_neighbour_ip: str, count: int, **kwargs) -> None:
+    def _configure(
+        first_neighbour_ip: str,
+        count: int,
+        *,
+        delete_step_title: str | None = None,
+        **kwargs,
+    ) -> None:
         """Configures a range of BGP peers, and notes them for removal.
 
         Args:
             first_neighbour_ip (str): First address of the range.
             count (int): Number of BGP peers to configure.
+            delete_step_title (str | None): Name for the step removing this
+                range, for suites whose ported step name differs from the
+                default. Defaults to the name matching count.
             **kwargs: Passed on to bgp.set_bgp_neighbours.
 
         Returns:
             None
         """
         configured.append(
-            (
-                first_neighbour_ip,
-                count,
-                {k: v for k, v in kwargs.items() if k in NEIGHBOUR_DELETE_ARGS},
-            )
+            {
+                "first_neighbour_ip": first_neighbour_ip,
+                "count": count,
+                # Suites configuring a single peer name the step in the
+                # singular, as the Robot suites they came from did.
+                "step": delete_step_title
+                or (
+                    "step_delete_bgp_peers_configuration"
+                    if count > 1
+                    else "step_delete_bgp_peer_configuration"
+                ),
+                "delete_args": {
+                    k: v for k, v in kwargs.items() if k in NEIGHBOUR_DELETE_ARGS
+                },
+            }
         )
         with allure_step_with_separate_logging(
             "step_reconfigure_odl_to_accept_connections"
@@ -622,16 +641,20 @@ def configure_bgp_peers(allure_step_with_separate_logging):
     try:
         yield _configure
     finally:
-        for first_neighbour_ip, count, delete_args in reversed(configured):
-            # Suites configuring a single peer name the step in the
-            # singular, as the Robot suites they came from did.
-            step = (
-                "step_delete_bgp_peers_configuration"
-                if count > 1
-                else "step_delete_bgp_peer_configuration"
-            )
-            with allure_step_with_separate_logging(step):
-                bgp.delete_bgp_neighbours(first_neighbour_ip, count, **delete_args)
+        failures = []
+        for peers in reversed(configured):
+            with allure_step_with_separate_logging(peers["step"]):
+                try:
+                    bgp.delete_bgp_neighbours(
+                        peers["first_neighbour_ip"],
+                        peers["count"],
+                        **peers["delete_args"],
+                    )
+                except Exception as failure:
+                    # Report it, but only once the other ranges are gone.
+                    failures.append(failure)
+        if failures:
+            raise failures[0]
 
 
 @pytest.fixture
@@ -677,3 +700,60 @@ def configure_bgp_application_peer(allure_step_with_separate_logging):
                 "step_delete_bgp_application_peer_configuration"
             ):
                 bgp.delete_bgp_application_peer(ip, **delete_args)
+
+
+@pytest.fixture
+def raise_karaf_log_levels(allure_step_with_separate_logging):
+    """Raises karaf log levels and puts them back once the test ends.
+
+    Hands the test a function taking logger names mapped to the level each
+    is to be raised to. Every logger raised goes back to the level the
+    session started ODL with, however the test ends, so a suite failing
+    while verbose does not leave the suites after it running verbose and
+    timing differently because of it.
+
+    Args:
+        allure_step_with_separate_logging (Callable): Context manager for
+            an allure step with separate logging.
+
+    Yields:
+        Callable: Function raising the level of a set of loggers.
+    """
+    raised: list[tuple[str, str]] = []
+
+    def _raise(levels: dict[str, str], host: str = ODL_IP) -> None:
+        """Raises each logger's level, and notes it for restoring.
+
+        Args:
+            levels (dict[str, str]): Logger name mapped to its new level.
+            host (str): Node whose karaf to set the levels on.
+
+        Returns:
+            None
+        """
+        with allure_step_with_separate_logging("step_change_karaf_logging_levels"):
+            for logger_name, level in levels.items():
+                # Note before setting, so a logger raised before a later one
+                # failed is restored as well.
+                raised.append((logger_name, host))
+                infra.execute_karaf_command(f"log:set {level} {logger_name}", host=host)
+
+    try:
+        yield _raise
+    finally:
+        if raised:
+            failures = []
+            with allure_step_with_separate_logging(
+                "step_restore_karaf_logging_levels"
+            ):
+                for logger_name, host in reversed(raised):
+                    try:
+                        infra.execute_karaf_command(
+                            f"log:set {KARAF_LOG_LEVEL} {logger_name}", host=host
+                        )
+                    except Exception as failure:
+                        # One logger left raised must not leave the rest
+                        # raised too, so finish before reporting.
+                        failures.append(failure)
+            if failures:
+                raise failures[0]
