@@ -14,7 +14,6 @@ import logging
 import allure
 
 from libraries import bgp
-from libraries import infra
 from libraries import prefix_counting
 from libraries import utils
 from libraries.variables import variables
@@ -24,7 +23,6 @@ ODL_IP = variables.ODL_IP
 TOOLS_IP = variables.TOOLS_IP
 BGP_TOOL_PORT = variables.BGP_TOOL_PORT
 ODL_BGP_PORT = variables.ODL_BGP_PORT
-KARAF_LOG_LEVEL = variables.KARAF_LOG_LEVEL
 FIRST_PEER_IP = TOOLS_IP
 TEST_DURATION_MULTIPLIER = variables.TEST_DURATION_MULTIPLIER
 CHECK_PERIOD_PREFIX_COUNT_MANY = 20
@@ -49,6 +47,8 @@ class BaseTestManyPeerPrefixCount:
     def test_many_peers_prefix_count(
         self,
         allure_step_with_separate_logging,
+        configure_bgp_peers,
+        raise_karaf_log_levels,
         bgp_peers_count,
         count_prefix_count_many,
         insert,
@@ -73,28 +73,25 @@ class BaseTestManyPeerPrefixCount:
                 120, 1, prefix_counting.check_ipv4_topology_is_empty
             )
 
-        with allure_step_with_separate_logging(
-            "step_reconfigure_odl_to_accept_connections"
-        ):
-            # Configure BGP peers with initiate-connection set to false.
-            bgp.set_bgp_neighbours(
-                first_neighbour_ip=FIRST_PEER_IP,
-                count=bgp_peers_count,
-                holdtime=HOLDTIME,
-                peer_port=BGP_TOOL_PORT,
-                rib_instance=RIB_INSTANCE,
-                passive_mode=True,
-            )
+        # Configure BGP peers with initiate-connection set to false.
+        configure_bgp_peers(
+            first_neighbour_ip=FIRST_PEER_IP,
+            count=bgp_peers_count,
+            holdtime=HOLDTIME,
+            peer_port=BGP_TOOL_PORT,
+            rib_instance=RIB_INSTANCE,
+            passive_mode=True,
+            delete_step_title="step_delete_bgp_peers_configurations",
+        )
 
-        with allure_step_with_separate_logging("step_change_karaf_logging_levels"):
-            # We may want to set more verbose logging here after configuration is
-            # done.
-            infra.execute_karaf_command(
-                f"log:set {KARAF_BGPCEP_LOG_LEVEL} org.opendaylight.bgpcep"
-            )
-            infra.execute_karaf_command(
-                f"log:set {KARAF_PROTOCOL_LOG_LEVEL} org.opendaylight.protocol"
-            )
+        # We may want to set more verbose logging here after configuration is
+        # done.
+        raise_karaf_log_levels(
+            {
+                "org.opendaylight.bgpcep": KARAF_BGPCEP_LOG_LEVEL,
+                "org.opendaylight.protocol": KARAF_PROTOCOL_LOG_LEVEL,
+            }
+        )
 
         with allure_step_with_separate_logging("step_start_talking_bgp_managers"):
             # Start Python manager to connect speakers to ODL.
@@ -149,21 +146,3 @@ class BaseTestManyPeerPrefixCount:
         ):
             # Example-ipv4-topology should be empty now.
             prefix_counting.check_ipv4_topology_is_empty()
-
-        with allure_step_with_separate_logging("step_restore_karaf_logging_levels"):
-            # Set logging on bgpcep and protocol to the global value.
-            infra.execute_karaf_command(
-                f"log:set {KARAF_LOG_LEVEL} org.opendaylight.bgpcep"
-            )
-            infra.execute_karaf_command(
-                f"log:set {KARAF_LOG_LEVEL} org.opendaylight.protocol"
-            )
-
-        with allure_step_with_separate_logging("step_delete_bgp_peers_configurations"):
-            # Revert the BGP configuration to the original state: without any
-            # configured peers.
-            bgp.delete_bgp_neighbours(
-                first_neighbour_ip=FIRST_PEER_IP,
-                count=bgp_peers_count,
-                rib_instance=RIB_INSTANCE,
-            )

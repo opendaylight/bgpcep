@@ -51,6 +51,7 @@ class BaseTestManyPeerPeerCount:
     def test_many_peers_peer_count(
         self,
         allure_step_with_separate_logging,
+        configure_bgp_peers,
         bgp_peers_count,
         count_peer_count_many,
         insert,
@@ -87,21 +88,19 @@ class BaseTestManyPeerPeerCount:
                 120, 1, prefix_counting.check_ipv4_topology_is_empty
             )
 
-        with allure_step_with_separate_logging(
-            "step_reconfigure_odl_to_accept_connections"
-        ):
-            # Configure BGP peers as route-reflector clients with
-            # initiate-connection set to false. As route-reflector clients, ODL
-            # reflects the routes received from one peer to all the others.
-            bgp.set_bgp_neighbours(
-                first_neighbour_ip=FIRST_PEER_IP,
-                count=bgp_peers_count,
-                holdtime=HOLDTIME,
-                peer_port=BGP_TOOL_PORT,
-                rib_instance=RIB_INSTANCE,
-                passive_mode=True,
-                rr_client=True,
-            )
+        # Configure BGP peers as route-reflector clients with
+        # initiate-connection set to false. As route-reflector clients, ODL
+        # reflects the routes received from one peer to all the others.
+        configure_bgp_peers(
+            first_neighbour_ip=FIRST_PEER_IP,
+            count=bgp_peers_count,
+            holdtime=HOLDTIME,
+            peer_port=BGP_TOOL_PORT,
+            rib_instance=RIB_INSTANCE,
+            passive_mode=True,
+            rr_client=True,
+            delete_step_title="step_delete_bgp_peers_configurations",
+        )
 
         with allure_step_with_separate_logging("step_start_talking_bgp_managers"):
             # Start Python manager to connect speakers to ODL. Peers log their
@@ -182,12 +181,3 @@ class BaseTestManyPeerPeerCount:
         ):
             # Example-ipv4-topology should be empty now.
             prefix_counting.check_ipv4_topology_is_empty()
-
-        with allure_step_with_separate_logging("step_delete_bgp_peers_configurations"):
-            # Revert the BGP configuration to the original state: without any
-            # configured peers.
-            bgp.delete_bgp_neighbours(
-                first_neighbour_ip=FIRST_PEER_IP,
-                count=bgp_peers_count,
-                rib_instance=RIB_INSTANCE,
-            )
