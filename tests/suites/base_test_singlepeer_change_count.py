@@ -48,6 +48,8 @@ class BaseTestSinglePeerChangeCount:
     def test_single_peer_change_count(
         self,
         allure_step_with_separate_logging,
+        configure_bgp_peers,
+        configure_data_change_counter,
         count_change_count_single,
         insert,
         withdraw,
@@ -71,22 +73,23 @@ class BaseTestSinglePeerChangeCount:
                 120, 1, prefix_counting.check_ipv4_topology_is_empty
             )
 
-        with allure_step_with_separate_logging(
-            "step_reconfigure_odl_to_accept_connection"
-        ):
-            # Configure BGP peer module with initiate-connection set to false.
-            bgp.set_bgp_neighbour(
-                ip=TOOLS_IP,
-                holdtime=HOLDTIME,
-                peer_port=BGP_TOOL_PORT,
-                rib_instance=RIB_INSTANCE,
-                passive_mode=True,
-            )
+        # Configure BGP peer module with initiate-connection set to false.
+        configure_bgp_peers(
+            first_neighbour_ip=TOOLS_IP,
+            count=1,
+            holdtime=HOLDTIME,
+            peer_port=BGP_TOOL_PORT,
+            rib_instance=RIB_INSTANCE,
+            passive_mode=True,
+            configure_step_title="step_reconfigure_odl_to_accept_connection",
+        )
 
-        with allure_step_with_separate_logging("step_recofigure_data_change_counter"):
-            # Configure data change counter to count transactions in
-            # example-ipv4-topology instead of example-linkstate-topology.
-            change_counter.set_change_counter(topology_name="example-ipv4-topology")
+        # Configure data change counter to count transactions in
+        # example-ipv4-topology instead of example-linkstate-topology.
+        configure_data_change_counter(
+            topology_name="example-ipv4-topology",
+            restore_to="example-linkstate-topology",
+        )
 
         with allure_step_with_separate_logging("step_check_data_change_counter_ready"):
             # Data change counter might have been slower to start than ipv4
@@ -251,17 +254,3 @@ class BaseTestSinglePeerChangeCount:
         ):
             # Example-ipv4-topology should be empty now.
             prefix_counting.check_ipv4_topology_is_empty()
-
-        with allure_step_with_separate_logging(
-            "step_restore_data_change_counter_configuration"
-        ):
-            # Configure data change counter back to count transactions affecting
-            # example-linkstate-topology.
-            change_counter.set_change_counter(
-                topology_name="example-linkstate-topology"
-            )
-
-        with allure_step_with_separate_logging("step_delete_bgp_peer_configuration"):
-            # Revert the BGP configuration to the original state: without any
-            # configured peers.
-            bgp.delete_bgp_neighbour(ip=TOOLS_IP, rib_instance=RIB_INSTANCE)

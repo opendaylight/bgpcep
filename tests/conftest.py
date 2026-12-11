@@ -17,6 +17,7 @@ from typing import ContextManager, Generator, Iterator, Callable, List, Optional
 
 
 from libraries import bgp
+from libraries import change_counter
 from libraries import cluster
 from libraries import infra
 from libraries.variables import variables
@@ -43,6 +44,9 @@ ODL_FEATRUES = [
 NEIGHBOUR_DELETE_ARGS = ("rib_instance", "host")
 # The same for bgp.delete_bgp_application_peer, which takes no RIB.
 APPLICATION_PEER_DELETE_ARGS = ("host",)
+# Arguments the peer group members and deletes share with the call
+# setting the group up.
+PEER_GROUP_SHARED_ARGS = ("rib_instance", "host")
 
 log = logging.getLogger(__name__)
 
@@ -600,6 +604,7 @@ def configure_bgp_peers(allure_step_with_separate_logging):
         first_neighbour_ip: str,
         count: int,
         *,
+        configure_step_title: str = "step_reconfigure_odl_to_accept_connections",
         delete_step_title: str | None = None,
         **kwargs,
     ) -> None:
@@ -608,6 +613,8 @@ def configure_bgp_peers(allure_step_with_separate_logging):
         Args:
             first_neighbour_ip (str): First address of the range.
             count (int): Number of BGP peers to configure.
+            configure_step_title (str): Name for the step configuring this
+                range, for suites whose ported step name differs.
             delete_step_title (str | None): Name for the step removing this
                 range, for suites whose ported step name differs from the
                 default. Defaults to the name matching count.
@@ -633,9 +640,7 @@ def configure_bgp_peers(allure_step_with_separate_logging):
                 },
             }
         )
-        with allure_step_with_separate_logging(
-            "step_reconfigure_odl_to_accept_connections"
-        ):
+        with allure_step_with_separate_logging(configure_step_title):
             bgp.set_bgp_neighbours(first_neighbour_ip, count, **kwargs)
 
     try:
@@ -757,3 +762,136 @@ def raise_karaf_log_levels(allure_step_with_separate_logging):
                         failures.append(failure)
             if failures:
                 raise failures[0]
+
+
+@pytest.fixture
+def configure_bgp_peer_group(allure_step_with_separate_logging):
+    """Configures a BGP peer group and removes it once the test ends.
+
+    Hands the test a function setting a peer group up as a template and
+    then pointing a range of neighbours at it, which is how the suites
+    using groups configure their peers. Both the neighbours and the group
+    itself are removed however the test ends, under one step, as the
+    suites they were ported from removed them.
+
+    Args:
+        allure_step_with_separate_logging (Callable): Context manager for
+            an allure step with separate logging.
+
+    Yields:
+        Callable: Function configuring a peer group and its members.
+    """
+    configured: list[dict] = []
+
+    def _configure(
+        peer_group_name: str,
+        first_neighbour_ip: str,
+        count: int,
+        *,
+        configure_step_title: str = "step_reconfigure_odl_to_accept_connections",
+        delete_step_title: str = "step_delete_bgp_peers_configurations",
+        **kwargs,
+    ) -> None:
+        """Configures a peer group and its members, and notes them.
+
+        Args:
+            peer_group_name (str): Name of the peer group.
+            first_neighbour_ip (str): First address of the member range.
+            count (int): Number of members to configure.
+            configure_step_title (str): Name for the step configuring them.
+            delete_step_title (str): Name for the step removing them.
+            **kwargs: Passed on to bgp.set_and_verify_bgp_peer_group.
+
+        Returns:
+            None
+        """
+        shared = {k: v for k, v in kwargs.items() if k in PEER_GROUP_SHARED_ARGS}
+        configured.append(
+            {
+                "peer_group_name": peer_group_name,
+                "first_neighbour_ip": first_neighbour_ip,
+                "count": count,
+                "step": delete_step_title,
+                "shared": shared,
+            }
+        )
+        with allure_step_with_separate_logging(configure_step_title):
+            bgp.set_and_verify_bgp_peer_group(peer_group_name=peer_group_name, **kwargs)
+            bgp.set_bgp_peer_group_members(
+                peer_group_name=peer_group_name,
+                first_neighbour_ip=first_neighbour_ip,
+                count=count,
+                **shared,
+            )
+
+    try:
+        yield _configure
+    finally:
+        failures = []
+        for group in reversed(configured):
+            with allure_step_with_separate_logging(group["step"]):
+                # Members first, then the group, as the suites removed them.
+                try:
+                    bgp.delete_bgp_neighbours(
+                        group["first_neighbour_ip"],
+                        group["count"],
+                        **group["shared"],
+                    )
+                except Exception as failure:
+                    failures.append(failure)
+                try:
+                    bgp.delete_bgp_peer_group(
+                        group["peer_group_name"], **group["shared"]
+                    )
+                except Exception as failure:
+                    failures.append(failure)
+        if failures:
+            raise failures[0]
+
+
+@pytest.fixture
+def configure_data_change_counter(allure_step_with_separate_logging):
+    """Points the data change counter at a topology, and puts it back.
+
+    The counter watches one topology at a time, so a suite that points it
+    at its own and then fails leaves every suite after it counting
+    transactions on a topology they are not driving.
+
+    Args:
+        allure_step_with_separate_logging (Callable): Context manager for
+            an allure step with separate logging.
+
+    Yields:
+        Callable: Function pointing the counter at a topology.
+    """
+    configured: list[tuple[str, str]] = []
+
+    def _configure(topology_name: str, restore_to: str, host: str = ODL_IP) -> None:
+        """Points the counter at a topology, and notes what to restore.
+
+        Args:
+            topology_name (str): Topology whose changes to count.
+            restore_to (str): Topology to point the counter back at.
+            host (str): Node to send the request to.
+
+        Returns:
+            None
+        """
+        configured.append((restore_to, host))
+        with allure_step_with_separate_logging("step_reconfigure_data_change_counter"):
+            change_counter.set_change_counter(topology_name, host=host)
+
+    try:
+        yield _configure
+    finally:
+        failures = []
+        for restore_to, host in reversed(configured):
+            with allure_step_with_separate_logging(
+                "step_restore_data_change_counter_configuration"
+            ):
+                try:
+                    change_counter.set_change_counter(restore_to, host=host)
+                except Exception as failure:
+                    failures.append(failure)
+        if failures:
+            raise failures[0]
