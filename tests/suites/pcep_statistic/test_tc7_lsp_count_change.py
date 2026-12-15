@@ -19,7 +19,6 @@ from libraries.variables import variables
 from suites.suite_order import SuiteOrder
 
 
-DEFAULT_PCEP_STATS_UPDATE_INTERVAL = variables.DEFAULT_PCEP_STATS_UPDATE_INTERVAL
 PCC_COUNT = 5
 INITAL_LSP_PER_PCC_COUNT = 1
 UPDATED_LSP_PER_PCC_COUNT = 2
@@ -51,12 +50,11 @@ class TestPcepUser:
         )
     )
     def test_stats_updated_after_topology_change(
-        self, allure_step_with_separate_logging
+        self, allure_step_with_separate_logging, set_pcep_stats_timer
     ):
 
-        with allure_step_with_separate_logging("step_set_timer_value_to_1_second"):
-            # Update timer value to lowest possible value.
-            pcep.set_stat_timer_value(1)
+        # Update timer value to lowest possible value.
+        set_pcep_stats_timer(1, step_title="step_set_timer_value_to_1_second")
 
         with allure_step_with_separate_logging(
             f"step_start_pcc_mock_{PCC_COUNT}_pcc_{INITAL_LSP_PER_PCC_COUNT}_lsps"
@@ -119,7 +117,3 @@ class TestPcepUser:
         with allure_step_with_separate_logging("step_stop_pcc_mock"):
             # Stop PCC mocks simulator.
             pcep.stop_pcc_mock_process(self.pcc_mock_process)
-
-        with allure_step_with_separate_logging("step_set_timer_value_back_to_default"):
-            # Update timer value back to the original default value.
-            pcep.set_stat_timer_value(DEFAULT_PCEP_STATS_UPDATE_INTERVAL)

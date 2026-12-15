@@ -19,7 +19,6 @@ from libraries.variables import variables
 from suites.suite_order import SuiteOrder
 
 
-DEFAULT_PCEP_STATS_UPDATE_INTERVAL = variables.DEFAULT_PCEP_STATS_UPDATE_INTERVAL
 SIMULATOR_1_PCC_COUNT = 45
 SIMULATOR_1_LSP_PER_PCC_COUNT = 400
 SIMULATOR_1_IP = "127.0.1.0"
@@ -54,10 +53,11 @@ class TestPcepUser:
         """
         )
     )
-    def test_partial_topology_loss(self, allure_step_with_separate_logging):
-        with allure_step_with_separate_logging("step_set_timer_value_to_5_second"):
-            # Update timer value.
-            pcep.set_stat_timer_value(5)
+    def test_partial_topology_loss(
+        self, allure_step_with_separate_logging, set_pcep_stats_timer
+    ):
+        # Update timer value.
+        set_pcep_stats_timer(5, step_title="step_set_timer_value_to_5_second")
 
         with allure_step_with_separate_logging(
             f"step_start_first_pcc_mock_{SIMULATOR_1_PCC_COUNT}_pcc_"
@@ -187,7 +187,3 @@ class TestPcepUser:
         ):
             # Stop first PCC mocks simulator.
             pcep.stop_pcc_mock_process(self.pcc_mock_process_1)
-
-        with allure_step_with_separate_logging("step_set_timer_value_back_to_default"):
-            # Update timer value back to the original default value.
-            pcep.set_stat_timer_value(DEFAULT_PCEP_STATS_UPDATE_INTERVAL)

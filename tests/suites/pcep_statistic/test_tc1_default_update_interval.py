@@ -13,7 +13,6 @@ import allure
 import pytest
 import time
 
-from libraries import infra
 from libraries import pcep
 from libraries import utils
 from libraries.variables import variables
@@ -50,15 +49,18 @@ class TestPcepUser:
         """
         )
     )
-    def test_default_update_interval(self, allure_step_with_separate_logging):
+    def test_default_update_interval(
+        self, allure_step_with_separate_logging, raise_karaf_log_levels
+    ):
 
-        with allure_step_with_separate_logging(
-            "step_change_karaf_logging_levels_to_debug"
-        ):
-            # To be able to track time of the last pcep stats update we
-            # need to check it in logs with at least DEBUG level.
-            infra.execute_karaf_command(f"log:set DEBUG org.opendaylight.bgpcep")
-            infra.execute_karaf_command(f"log:set DEBUG org.opendaylight.protocol")
+        # To be able to track time of the last pcep stats update we
+        # need to check it in logs with at least DEBUG level.
+        raise_karaf_log_levels(
+            {
+                "org.opendaylight.bgpcep": "DEBUG",
+                "org.opendaylight.protocol": "DEBUG",
+            }
+        )
 
         with allure_step_with_separate_logging("step_start_pcc_mock"):
             # Starts PCC mocks simulator.
@@ -94,10 +96,3 @@ class TestPcepUser:
         with allure_step_with_separate_logging("step_stop_pcc_mock"):
             # Stop PCC mocks simulator.
             pcep.stop_pcc_mock_process(self.pcc_mock_process)
-
-        with allure_step_with_separate_logging(
-            "step_change_karaf_logging_levels_to_default"
-        ):
-            # Return logging level back to default INFO value.
-            infra.execute_karaf_command(f"log:set INFO org.opendaylight.bgpcep")
-            infra.execute_karaf_command(f"log:set INFO org.opendaylight.protocol")

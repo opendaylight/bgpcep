@@ -12,14 +12,12 @@ import textwrap
 import allure
 import pytest
 
-from libraries import pcep
 from libraries.variables import variables
 from suites.suite_order import SuiteOrder
 
 
 BELOW_MIN_TIMER_VALUE = 0
 ABOVE_MAX_TIMER_VALUE = 65536
-DEFAULT_PCEP_STATS_UPDATE_INTERVAL = variables.DEFAULT_PCEP_STATS_UPDATE_INTERVAL
 ODL_IP = variables.ODL_IP
 TOOLS_IP = variables.TOOLS_IP
 
@@ -48,16 +46,20 @@ class TestPcepUser:
         """
         )
     )
-    def test_set_outer_boundry_values(self, allure_step_with_separate_logging):
+    def test_set_outer_boundry_values(
+        self, allure_step_with_separate_logging, set_pcep_stats_timer
+    ):
 
-        with allure_step_with_separate_logging("step_set_timer_value_below_min"):
-            # Update timer to a value below lowest allowed value.
-            pcep.set_stat_timer_value(BELOW_MIN_TIMER_VALUE, expected_response_code=400)
+        # Update timer to a value below lowest allowed value.
+        set_pcep_stats_timer(
+            BELOW_MIN_TIMER_VALUE,
+            expected_response_code=400,
+            step_title="step_set_timer_value_below_min",
+        )
 
-        with allure_step_with_separate_logging("step_set_timer_value_above_max"):
-            # Update timer to a value above highest allowed value.
-            pcep.set_stat_timer_value(ABOVE_MAX_TIMER_VALUE, expected_response_code=400)
-
-        with allure_step_with_separate_logging("step_set_timer_value_back_to_default"):
-            # Update timer value back to the original default value.
-            pcep.set_stat_timer_value(DEFAULT_PCEP_STATS_UPDATE_INTERVAL)
+        # Update timer to a value above highest allowed value.
+        set_pcep_stats_timer(
+            ABOVE_MAX_TIMER_VALUE,
+            expected_response_code=400,
+            step_title="step_set_timer_value_above_max",
+        )

@@ -19,7 +19,6 @@ from suites.suite_order import SuiteOrder
 
 
 CUSTOM_TIMER_VALUE = 65535
-DEFAULT_PCEP_STATS_UPDATE_INTERVAL = variables.DEFAULT_PCEP_STATS_UPDATE_INTERVAL
 ODL_IP = variables.ODL_IP
 TOOLS_IP = variables.TOOLS_IP
 
@@ -49,13 +48,15 @@ class TestPcepUser:
         """
         )
     )
-    def test_no_premature_update(self, allure_step_with_separate_logging):
+    def test_no_premature_update(
+        self, allure_step_with_separate_logging, set_pcep_stats_timer
+    ):
 
-        with allure_step_with_separate_logging(
-            f"step_set_timer_to_custom_value_{CUSTOM_TIMER_VALUE}"
-        ):
-            # Update timer value to the new custom value.
-            pcep.set_stat_timer_value(CUSTOM_TIMER_VALUE)
+        # Update timer value to the new custom value.
+        set_pcep_stats_timer(
+            CUSTOM_TIMER_VALUE,
+            step_title=f"step_set_timer_to_custom_value_{CUSTOM_TIMER_VALUE}",
+        )
 
         with allure_step_with_separate_logging("step_start_pcc_mock"):
             # Starts PCC mocks simulator and verify connected.
@@ -79,7 +80,3 @@ class TestPcepUser:
         with allure_step_with_separate_logging("step_stop_pcc_mock"):
             # Stop PCC mocks simulator.
             pcep.stop_pcc_mock_process(self.pcc_mock_process)
-
-        with allure_step_with_separate_logging("step_set_timer_value_back_to_default"):
-            # Update timer value back to the original default value.
-            pcep.set_stat_timer_value(DEFAULT_PCEP_STATS_UPDATE_INTERVAL)

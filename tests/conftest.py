@@ -20,12 +20,14 @@ from libraries import bgp
 from libraries import change_counter
 from libraries import cluster
 from libraries import infra
+from libraries import pcep
 from libraries.variables import variables
 
 ODL_IP = variables.ODL_IP
 TOOLS_IP = variables.TOOLS_IP
 RESTCONF_PORT = variables.RESTCONF_PORT
 KARAF_LOG_LEVEL = variables.KARAF_LOG_LEVEL
+DEFAULT_PCEP_STATS_UPDATE_INTERVAL = variables.DEFAULT_PCEP_STATS_UPDATE_INTERVAL
 CLUSTER_MEMBER_IPS = variables.CLUSTER_MEMBER_IPS
 ODL_FEATRUES = [
     "odl-integration-compatible-with-all",
@@ -892,6 +894,66 @@ def configure_data_change_counter(allure_step_with_separate_logging):
                 try:
                     change_counter.set_change_counter(restore_to, host=host)
                 except Exception as failure:
+                    failures.append(failure)
+        if failures:
+            raise failures[0]
+
+
+@pytest.fixture
+def set_pcep_stats_timer(allure_step_with_separate_logging):
+    """Sets the PCEP statistics timer, and puts it back once the test ends.
+
+    The timer is one value per node, so a suite that shortens it and then
+    fails leaves every suite after it reading statistics refreshed at an
+    interval they did not ask for.
+
+    Args:
+        allure_step_with_separate_logging (Callable): Context manager for
+            an allure step with separate logging.
+
+    Yields:
+        Callable: Function setting the timer value.
+    """
+    hosts: list[str] = []
+
+    def _set(
+        timer_value: int, *, step_title: str, host: str = ODL_IP, **kwargs
+    ) -> None:
+        """Sets the timer value, and notes the node to restore it on.
+
+        Args:
+            timer_value (int): Value to set the timer to.
+            step_title (str): Name for the step setting it. The suites
+                name it after the value they are setting.
+            host (str): Node to send the request to.
+            **kwargs: Passed on to pcep.set_stat_timer_value.
+
+        Returns:
+            None
+        """
+        # Note before setting, so a value a request failed to apply is
+        # restored as well. One entry per node, however many times the
+        # test sets it: one restore puts the single value back.
+        if host not in hosts:
+            hosts.append(host)
+        with allure_step_with_separate_logging(step_title):
+            pcep.set_stat_timer_value(timer_value, host=host, **kwargs)
+
+    try:
+        yield _set
+    finally:
+        failures = []
+        for host in reversed(hosts):
+            with allure_step_with_separate_logging(
+                "step_set_timer_value_back_to_default"
+            ):
+                try:
+                    pcep.set_stat_timer_value(
+                        DEFAULT_PCEP_STATS_UPDATE_INTERVAL, host=host
+                    )
+                except Exception as failure:
+                    # One node left on a short timer must not leave the
+                    # rest on one too, so finish before reporting.
                     failures.append(failure)
         if failures:
             raise failures[0]

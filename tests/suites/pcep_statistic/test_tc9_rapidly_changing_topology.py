@@ -22,7 +22,6 @@ from suites.suite_order import SuiteOrder
 INITIAL_PCC_COUNT = 100
 FINAL_PCC_COUNT = 200
 ITERATION_INCREASE_PCC_COUNT = 10
-DEFAULT_PCEP_STATS_UPDATE_INTERVAL = variables.DEFAULT_PCEP_STATS_UPDATE_INTERVAL
 ODL_IP = variables.ODL_IP
 TOOLS_IP = variables.TOOLS_IP
 
@@ -50,11 +49,12 @@ class TestPcepUser:
         """
         )
     )
-    def test_rapidly_changing_topology(self, allure_step_with_separate_logging):
+    def test_rapidly_changing_topology(
+        self, allure_step_with_separate_logging, set_pcep_stats_timer
+    ):
 
-        with allure_step_with_separate_logging("step_set_timer_value_to_1_second"):
-            # Update timer value to one second.
-            pcep.set_stat_timer_value(1)
+        # Update timer value to one second.
+        set_pcep_stats_timer(1, step_title="step_set_timer_value_to_1_second")
 
         for current_count in range(
             INITIAL_PCC_COUNT, FINAL_PCC_COUNT, ITERATION_INCREASE_PCC_COUNT
@@ -99,7 +99,3 @@ class TestPcepUser:
             ):
                 # Stop PCC mocks simulator.
                 pcep.stop_pcc_mock_process(self.pcc_mock_process)
-
-        with allure_step_with_separate_logging("step_set_timer_value_back_to_default"):
-            # Update timer value back to the original default value.
-            pcep.set_stat_timer_value(DEFAULT_PCEP_STATS_UPDATE_INTERVAL)
