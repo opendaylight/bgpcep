@@ -33,7 +33,7 @@ log = logging.getLogger(__name__)
 @pytest.mark.multi_device
 @pytest.mark.standalone
 @pytest.mark.usefixtures("odl_standalone")
-@pytest.mark.usefixtures("teardown_kill_all_running_play_script_processes")
+@pytest.mark.usefixtures("teardown_kill_all_running_pcep_pcc_mock_processes")
 @pytest.mark.parametrize(
     "lsps, pccs, pcep_ready_verify_timeout, updater_timeout, restconf_reuse",
     [

@@ -56,6 +56,7 @@ log = logging.getLogger(__name__)
 @pytest.mark.standalone
 @pytest.mark.usefixtures("odl_standalone")
 @pytest.mark.usefixtures("teardown_kill_all_running_play_script_processes")
+@pytest.mark.usefixtures("teardown_kill_all_running_bgp_app_peer_script_processes")
 @pytest.mark.run(order=SuiteOrder.BGP_INGEST_APP_MANYPEERS_PREFIX_COUNT)
 class TestBgpAppManyPeerPrefixCount:
     bgp_speaker_process = None
