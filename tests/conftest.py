@@ -21,6 +21,7 @@ from libraries import change_counter
 from libraries import cluster
 from libraries import infra
 from libraries import pcep
+from libraries import templated_requests
 from libraries.variables import variables
 
 ODL_IP = variables.ODL_IP
@@ -973,6 +974,70 @@ def set_pcep_stats_timer(allure_step_with_separate_logging):
                 except Exception as failure:
                     # One node left on a short timer must not leave the
                     # rest on one too, so finish before reporting.
+                    failures.append(failure)
+        if failures:
+            raise failures[0]
+
+
+@pytest.fixture
+def configure_from_template(allure_step_with_separate_logging):
+    """Configures ODL from a template, and deletes it once the test ends.
+
+    Hands the test a function taking what templated_requests.
+    put_templated_request takes. What it configures is deleted however
+    the test ends, so a suite failing in the middle does not leave its
+    configuration for the suites after it.
+
+    These suites delete their own configuration in the test body as well,
+    sometimes to reconfigure it; those deletes are test steps and stay.
+    The delete here therefore accepts 404, which is what ODL answers once
+    the test has already removed it.
+
+    Args:
+        allure_step_with_separate_logging (Callable): Context manager for
+            an allure step with separate logging.
+
+    Yields:
+        Callable: Function configuring ODL from a template.
+    """
+    configured: dict[str, tuple[str, dict]] = {}
+
+    def _configure(template_dir: str, mapping: dict, **kwargs) -> None:
+        """Configures ODL, and notes the URI to delete afterwards.
+
+        Args:
+            template_dir (str): Directory holding the template files.
+            mapping (dict): Placeholder values for the template.
+            **kwargs: Passed on to put_templated_request.
+
+        Returns:
+            None
+        """
+        # Note before configuring, so configuration a request failed to
+        # finish applying is deleted as well. Templates differing only in
+        # the data they send resolve to one URI; one delete removes it.
+        uri = templated_requests.resolve_templated_text(
+            f"{template_dir}/location.uri", mapping
+        )
+        configured.setdefault(uri, (template_dir, dict(mapping)))
+        templated_requests.put_templated_request(template_dir, mapping, **kwargs)
+
+    try:
+        yield _configure
+    finally:
+        failures = []
+        for template_dir, mapping in reversed(list(configured.values())):
+            with allure_step_with_separate_logging(
+                "step_delete_remaining_configuration"
+            ):
+                try:
+                    templated_requests.delete_templated_request(
+                        template_dir, mapping, expected_code=[200, 204, 404]
+                    )
+                except Exception as failure:
+                    # One piece of configuration left behind must not
+                    # leave the rest behind too, so finish before
+                    # reporting.
                     failures.append(failure)
         if failures:
             raise failures[0]

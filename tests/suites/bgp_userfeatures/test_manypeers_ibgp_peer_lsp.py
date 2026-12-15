@@ -67,7 +67,9 @@ class TestIbgpPeerLsp:
         """
         )
     )
-    def test_ibgp_peer_lsp(self, allure_step_with_separate_logging):
+    def test_ibgp_peer_lsp(
+        self, allure_step_with_separate_logging, configure_from_template
+    ):
         with allure_step_with_separate_logging("step_tc1_configure_ibgp_peer"):
             # Configure BGP peer module with initiate-connection set to false.
             for i in range(BGP_PEERS_COUNT):
@@ -78,7 +80,7 @@ class TestIbgpPeerLsp:
                     "PASSIVE_MODE": "true",
                     "BGP_RIB_OPENCONFIG": PROTOCOL_OPENCONFIG,
                 }
-                templated_requests.put_templated_request(
+                configure_from_template(
                     "variables/bgpuser/bgp_peer", mapping, json=False
                 )
 
@@ -159,7 +161,7 @@ class TestIbgpPeerLsp:
                     "PASSIVE_MODE": "true",
                     "BGP_RIB_OPENCONFIG": PROTOCOL_OPENCONFIG,
                 }
-                templated_requests.put_templated_request(
+                configure_from_template(
                     "variables/bgpuser/bgp_peer", mapping, json=False
                 )
 
