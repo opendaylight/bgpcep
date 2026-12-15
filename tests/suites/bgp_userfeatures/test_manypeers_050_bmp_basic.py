@@ -41,6 +41,7 @@ log = logging.getLogger(__name__)
 @pytest.mark.multi_device
 @pytest.mark.standalone
 @pytest.mark.usefixtures("odl_standalone")
+@pytest.mark.usefixtures("teardown_kill_all_running_bmp_mock_processes")
 @pytest.mark.run(order=SuiteOrder.BGP_USER_MANY_BMP)
 class TestBmpBasic:
     bmp_mock_process = None

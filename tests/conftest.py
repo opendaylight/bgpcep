@@ -539,7 +539,7 @@ def teardown_kill_all_running_exabgp_processes():
     infra.shell(
         (
             r"pkill -f '^(.*/)?python3?\s+.*bin/exabgp' || "
-            r"echo 'No running instance of play.py script.'"
+            r"echo 'No running instance of exabgp.'"
         )
     )
 
@@ -576,6 +576,25 @@ def teardown_kill_all_running_pcep_pcc_mock_processes():
         (
             r"pkill -f '^(.*/)?java\s+.*pcep-pcc-mock\.jar' || "
             r"echo 'No running instance of pcep-pcc-mock.jar.'"
+        )
+    )
+
+
+@pytest.fixture(scope="class")
+def teardown_kill_all_running_bmp_mock_processes():
+    """Fixture to stop bgp-bmp-mock.jar instances at the end of test class execution
+
+    Args:
+        None
+
+    Returns:
+        None
+    """
+    yield
+    infra.shell(
+        (
+            r"pkill -f '^(.*/)?java\s+.*bgp-bmp-mock\.jar' || "
+            r"echo 'No running instance of bgp-bmp-mock.jar.'"
         )
     )
 
