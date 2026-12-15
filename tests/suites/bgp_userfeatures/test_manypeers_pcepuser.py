@@ -107,7 +107,9 @@ class TestPcepUser:
         """
         )
     )
-    def test_pcepuser(self, allure_step_with_separate_logging):
+    def test_pcepuser(
+        self, allure_step_with_separate_logging, configure_from_template
+    ):
 
         with allure_step_with_separate_logging("step_topology_precondition"):
             # Compare current pcep-topology to empty pcep tology. Timeout is
@@ -143,7 +145,7 @@ class TestPcepUser:
             # determine if state synchronization can be skipped when a PCEP
             # session is restarted.
             mapping = {"IP": ODL_IP}
-            templated_requests.put_templated_request(
+            configure_from_template(
                 "variables/pcepuser/titanium/node_speaker_entity_identifier",
                 mapping,
                 json=False,

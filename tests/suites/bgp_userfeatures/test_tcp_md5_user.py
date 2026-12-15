@@ -59,14 +59,14 @@ class TestTcpMd5User:
         """Send restconf PUT to replace the config module specifying PCEP
         password element."""
         mapping = {"IP": TOOLS_IP, "PASSWD": password}
-        templated_requests.put_templated_request(
+        self.configure_from_template(
             f"{DIR_WITH_TEMPLATES}/pcep_topology_node", mapping, json=False
         )
 
     def unset_password_on_pcep_node(self):
         """Send restconf PUT to unset the config module."""
         mapping = {"IP": TOOLS_IP}
-        templated_requests.put_templated_request(
+        self.configure_from_template(
             f"{DIR_WITH_TEMPLATES}/pcep_topology_node_empty", mapping, json=False
         )
 
@@ -113,7 +113,10 @@ class TestTcpMd5User:
         """
         )
     )
-    def test_tcp_md5_user(self, allure_step_with_separate_logging):
+    def test_tcp_md5_user(
+        self, allure_step_with_separate_logging, configure_from_template
+    ):
+        self.configure_from_template = configure_from_template
 
         with allure_step_with_separate_logging("step_topology_precondition"):
             # Compare current pcep-topology to empty pcep tology. Timeout
@@ -255,11 +258,4 @@ class TestTcpMd5User:
             # Verify that pcep-topology stays empty.
             utils.verify_function_does_not_fail_within_timeout(
                 10, 1, self.check_unathorized
-            )
-
-        with allure_step_with_separate_logging("step_delete_pcep_client_module"):
-            # Delete Pcep client module.
-            mapping = {"IP": TOOLS_IP}
-            templated_requests.delete_templated_request(
-                f" {DIR_WITH_TEMPLATES}/pcep_topology_node", mapping, json=False
             )
