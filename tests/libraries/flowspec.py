@@ -8,8 +8,8 @@
 
 import logging
 
-from libraries import templated_requests
-from libraries import utils
+from netconf_testlib import templated_requests
+from controller_testlib import utils
 from libraries.variables import variables
 
 ODL_IP = variables.ODL_IP

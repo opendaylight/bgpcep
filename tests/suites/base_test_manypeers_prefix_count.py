@@ -14,9 +14,9 @@ import logging
 import allure
 
 from libraries import bgp
-from libraries import infra
+from controller_testlib import infra
 from libraries import prefix_counting
-from libraries import utils
+from controller_testlib import utils
 from libraries.variables import variables
 
 

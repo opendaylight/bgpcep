@@ -6,23 +6,17 @@
 # and is available at http://www.eclipse.org/legal/epl-v10.html
 #
 
-import allure
-from collections.abc import Callable
-from contextlib import contextmanager
-import io
+from collections.abc import Callable, Iterator
 import logging
-import os
 import pytest
-from typing import ContextManager, Generator, Iterator, Callable, List, Optional, Set
 
 
 from libraries import cluster
-from libraries import infra
+from controller_testlib import infra
 from libraries.variables import variables
 
-ODL_IP = variables.ODL_IP
-TOOLS_IP = variables.TOOLS_IP
-RESTCONF_PORT = variables.RESTCONF_PORT
+pytest_plugins = ["controller_testlib.fixtures", "netconf_testlib.fixtures"]
+
 KARAF_LOG_LEVEL = variables.KARAF_LOG_LEVEL
 CLUSTER_MEMBER_IPS = variables.CLUSTER_MEMBER_IPS
 ODL_FEATRUES = [
@@ -42,18 +36,6 @@ log = logging.getLogger(__name__)
 
 def pytest_addoption(parser):
     """Adds custom command-line options to pytest."""
-    parser.addoption(
-        "--step-include",
-        action="store",
-        default=None,
-        help="Comma-separated list of step tags to run",
-    )
-    parser.addoption(
-        "--step-exclude",
-        action="store",
-        default=None,
-        help="Comma-separated list of step tags to skip",
-    )
     parser.addoption(
         "--longevity",
         action="store_true",
@@ -170,127 +152,18 @@ def pytest_collection_modifyitems(config, items):
         )
 
 
-@pytest.fixture
-def allure_step_with_separate_logging(
-    request: pytest.FixtureRequest,
-) -> Callable[[str], ContextManager[None]]:
-    """Provide context manager for Allure steps which separates logging
-
-    This fixture extends standart allure_step context manger with functionality
-    to store logs for each step seperately.
-
-    Args:
-        request (FixtureRequest): Request fixture for accessing test context.
-
-    Returns:
-        Callable: context manager for allure step with seperate logging.
-    """
-
-    @contextmanager
-    def _log_step(title: str) -> Generator[any, None, None]:
-        """Exectue allure step with seperate logging
-
-        Args:
-            title (str): Step title.
-
-        Returns:
-            Generator[any, None, None]: context manager for allure step
-        """
-        log_capture_string = io.StringIO()
-        handler = logging.StreamHandler(log_capture_string)
-        tox_ini_log_fromat = request.config.getini("log_format")
-        formatter = logging.Formatter(tox_ini_log_fromat)
-        handler.setFormatter(formatter)
-
-        root_logger = logging.getLogger()
-        root_logger.addHandler(handler)
-
-        hosts = cluster.active_nodes()
-        try:
-            with allure.step(title) as allure_step:
-                for host in hosts:
-                    infra.log_message_to_karaf(f"Starting step: {title}", host=host)
-                yield allure_step
-        finally:
-            for host in hosts:
-                infra.log_message_to_karaf(f"End of step: {title}", host=host)
-            root_logger.removeHandler(handler)
-            log_contents = log_capture_string.getvalue()
-            if log_contents:
-                allure.attach(
-                    log_contents,
-                    name=f"Logs for '{title}'",
-                    attachment_type=allure.attachment_type.TEXT,
-                )
-
-    return _log_step
-
-
-@pytest.fixture
-def step_tag_checker(
-    request: pytest.FixtureRequest,
-) -> Callable[[Optional[List[str]]], bool]:
-    """
-    Returns a function that checks if a step should run based on tags.
-    Reads --step-include and --step-exclude command-line options.
-
-    Logic mimics Robot Framework:
-    1. If --step-include is used, the step *must* match one tag.
-    2. If --step-exclude is used, the step *must not* match any tag.
-    """
-    include_str = request.config.getoption("--step-include")
-    exclude_str = request.config.getoption("--step-exclude")
-
-    include_tags = set(include_str.split(",")) if include_str else set()
-    exclude_tags = set(exclude_str.split(",")) if exclude_str else set()
-
-    def _should_run_step(tags: Optional[str | List[str]]) -> bool:
-        step_tags = {tags} if tags else set()
-        if not exclude_tags.isdisjoint(step_tags):
-            return False
-        if include_tags and include_tags.isdisjoint(step_tags):
-            return False
-        return True
-
-    return _should_run_step
-
-
-@pytest.fixture(scope="session", autouse=True)
-def initialize_workspace():
-    """Session-wide setup to ensure clean workspace directories exist.
-
-    Shared by the standalone and cluster setups, so the directories exist
-    regardless of which topology the session runs.
-
-    Args:
-        None
-
-    Returns:
-        None
-    """
-    infra.shell("rm -rf tmp && mkdir tmp")
-    infra.shell("ls results || mkdir results")
+@pytest.fixture(scope="session")
+def get_active_karaf_hosts() -> Callable[[], list[str]]:
+    """Provides a function listing the Karaf instances currently under test:
+    every cluster member once a cluster is set up, the standalone one
+    otherwise."""
+    return cluster.active_nodes
 
 
 @pytest.fixture(scope="session")
-def odl_standalone():
-    """Fixture for single instance standalone test session setup.
-
-    It handles setting features to be installed, starting karaf, etc.
-
-    Args:
-        None
-
-    Returns:
-        None
-    """
-    try:
-        infra.start_odl_with_features(ODL_FEATRUES)
-        infra.wait_for_odl_ready(timeout=580)
-        infra.execute_karaf_command(f"log:set {KARAF_LOG_LEVEL}")
-        yield
-    finally:
-        infra.stop_all_karaf_instances()
+def odl_features() -> list[str]:
+    """Karaf features the standalone ODL is started with."""
+    return ODL_FEATRUES
 
 
 def _run_three_node_cluster(
@@ -415,65 +288,6 @@ def odl_three_node_cluster_nonreplicated_rib():
         align_bgp=True,
         align_topology=True,
     )
-
-
-def _test_context_name(request: pytest.FixtureRequest) -> str:
-    """Names the suite a test belongs to, for the karaf markers.
-
-    Tests defined directly in a module have no class, so fall back to the
-    module name rather than failing on a missing one.
-
-    Args:
-        request (FixtureRequest): Request fixture for accessing test context.
-
-    Returns:
-        str: Class name of the test, or its module name if it has no class.
-    """
-    return request.cls.__name__ if request.cls else request.module.__name__
-
-
-@pytest.fixture(scope="class", autouse=True)
-def log_test_suite_start_end_to_karaf(request: pytest.FixtureRequest):
-    """Fixture to log in karaf test suite start and end markers
-
-    Logs to every node in cluster.active_nodes(): all cluster members for a
-    cluster session, or just the single standalone node otherwise.
-
-    Args:
-        request (FixtureRequest): Request fixture for accessing test context.
-
-    Returns:
-        None
-    """
-    suite_name = _test_context_name(request)
-    hosts = cluster.active_nodes()
-    for host in hosts:
-        infra.log_message_to_karaf(f"Starting suite {suite_name}", host=host)
-    yield
-    for host in hosts:
-        infra.log_message_to_karaf(f"End of suite {suite_name}", host=host)
-
-
-@pytest.fixture(scope="function", autouse=True)
-def log_test_case_start_end_to_karaf(request: pytest.FixtureRequest):
-    """Fixture to log in karaf test case start and end markers
-
-    Logs to every node in cluster.active_nodes(): all cluster members for a
-    cluster session, or just the single standalone node otherwise.
-
-    Args:
-        request (FixtureRequest): Request fixture for accessing test context.
-
-    Returns:
-        None
-    """
-    test_name = f"{_test_context_name(request)}.{request.node.name}"
-    hosts = cluster.active_nodes()
-    for host in hosts:
-        infra.log_message_to_karaf(f"Starting test {test_name}", host=host)
-    yield
-    for host in hosts:
-        infra.log_message_to_karaf(f"End of test {test_name}", host=host)
 
 
 @pytest.fixture(scope="class")

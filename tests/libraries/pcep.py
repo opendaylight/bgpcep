@@ -16,10 +16,10 @@ from typing import List
 
 import requests
 
-from libraries import AuthStandalone
-from libraries import infra
-from libraries import templated_requests
-from libraries import utils
+from netconf_testlib import AuthStandalone
+from controller_testlib import infra
+from netconf_testlib import templated_requests
+from controller_testlib import utils
 from libraries.variables import variables
 from variables.pcepuser.titanium import variables as pcep_variables
 
