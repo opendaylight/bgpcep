@@ -153,6 +153,9 @@
                 <activeByDefault>false</activeByDefault>
             </activation>
             <properties>
+                <!-- Set to true to build without copying the distribution and
+                        running the suites. -->
+                <skip.python.integration.tests>false</skip.python.integration.tests>
                 <tox.args>-- -m "smoke and not performance"</tox.args>
             </properties>
             <build>
@@ -168,6 +171,7 @@
                                     <goal>clean</goal>
                                 </goals>
                                 <configuration>
+                                    <skip>${skip.python.integration.tests}</skip>
                                     <filesets>
                                         <fileset>
                                             <directory>${project.basedir}/tests/opendaylight</directory>
@@ -193,6 +197,7 @@
                                     <goal>copy-resources</goal>
                                 </goals>
                                 <configuration>
+                                    <skip>${skip.python.integration.tests}</skip>
                                     <outputDirectory>${project.basedir}/tests/opendaylight</outputDirectory>
                                     <resources>
                                         <resource>
@@ -214,6 +219,7 @@
                                     <goal>run</goal>
                                 </goals>
                                 <configuration>
+                                    <skip>${skip.python.integration.tests}</skip>
                                     <target>
                                         <copy file="${project.basedir}/pcep/pcc-mock/target/pcep-pcc-mock-${project.version}-executable.jar"
                                         tofile="${project.basedir}/tests/build_tools/pcep-pcc-mock.jar" />
@@ -227,6 +233,7 @@
                                     <goal>run</goal>
                                 </goals>
                                 <configuration>
+                                    <skip>${skip.python.integration.tests}</skip>
                                     <target>
                                         <copy file="${project.basedir}/bmp/bmp-mock/target/bgp-bmp-mock-${project.version}-executable.jar"
                                         tofile="${project.basedir}/tests/build_tools/bgp-bmp-mock.jar" />
@@ -246,8 +253,9 @@
                                     <goal>exec</goal>
                                 </goals>
                                 <configuration>
+                                    <skip>${skip.python.integration.tests}</skip>
                                     <executable>tox</executable>
-                                    <commandlineArgs>-e pytest ${tox.args}</commandlineArgs>
+                                    <commandlineArgs>-r -e integration-tests ${tox.args}</commandlineArgs>
                                     <workingDirectory>${project.basedir}/tests</workingDirectory>
                                 </configuration>
                             </execution>

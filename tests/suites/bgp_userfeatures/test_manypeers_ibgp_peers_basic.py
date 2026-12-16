@@ -18,10 +18,10 @@ import allure
 import pytest
 
 from libraries import bgp
-from libraries import infra
+from controller_testlib import infra
 from libraries import prefix_counting
-from libraries import templated_requests
-from libraries import utils
+from netconf_testlib import templated_requests
+from controller_testlib import utils
 from libraries.variables import variables
 from suites.suite_order import SuiteOrder
 
@@ -156,7 +156,7 @@ class TestIbgpPeersBasic:
         ]
         peers_data = peers1_data + peers2_data
         templated_requests.get_jinja_templated_request(
-            temlate_dir=f"{BGP_DATA_FOLDER}/cluster_id/peer_rib_out_manypeers",
+            template_dir=f"{BGP_DATA_FOLDER}/cluster_id/peer_rib_out_manypeers",
             mapping={
                 "peers_data": peers_data,
                 "skipped_prefix": skipped_prefix,
