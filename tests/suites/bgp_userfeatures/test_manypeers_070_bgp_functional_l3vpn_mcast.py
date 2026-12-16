@@ -17,7 +17,6 @@ import pytest
 
 from libraries import bgp
 from libraries import infra
-from libraries import templated_requests
 from libraries import utils
 from libraries.variables import variables
 from suites.suite_order import SuiteOrder
@@ -60,10 +59,12 @@ class TestBgpfunctionalL3vpnMcast:
         """
         )
     )
-    def test_bgp_functional_l3vpn_mcast(self, allure_step_with_separate_logging):
+    def test_bgp_functional_l3vpn_mcast(
+        self, allure_step_with_separate_logging, configure_from_template
+    ):
         with allure_step_with_separate_logging("step_configure_app_peer"):
             # Configures bgp application peer.
-            templated_requests.put_templated_request(
+            configure_from_template(
                 f"{L3VPN_MCAST_DIR}/app_peer", L3VPN_MCAST_APP_PEER_MAPPING, json=False
             )
 
@@ -80,7 +81,7 @@ class TestBgpfunctionalL3vpnMcast:
                     "BGP_RIB": RIB_NAME,
                     "PASSIVE_MODE": "true",
                 }
-                templated_requests.put_templated_request(
+                configure_from_template(
                     f"{L3VPN_MCAST_DIR}/bgp_peer",
                     mapping,
                     json=False,
@@ -129,23 +130,4 @@ class TestBgpfunctionalL3vpnMcast:
             bgp.stop_bgp_speaker(self.bgp_speaker_process)
             infra.backup_file(
                 src_file_name="play.py.out", target_file_name="l3vpn_mcast_play.log"
-            )
-
-        with allure_step_with_separate_logging("step_delete_bgp_peers_configuration"):
-            # Revert the BGP configuration to the original state: without
-            # any configured peer.
-            for i in range(BGP_PEERS_COUNT):
-                mapping = {
-                    "IP": f"127.0.1.{i}",
-                    "BGP_RIB": RIB_NAME,
-                }
-                templated_requests.delete_templated_request(
-                    f"{L3VPN_MCAST_DIR}/bgp_peer", mapping
-                )
-
-        with allure_step_with_separate_logging("step_deconfigure_app_peer"):
-            # Revert the BGP configuration to the original state: without
-            # application peer
-            templated_requests.delete_templated_request(
-                f"{L3VPN_MCAST_DIR}/app_peer", L3VPN_MCAST_APP_PEER_MAPPING
             )

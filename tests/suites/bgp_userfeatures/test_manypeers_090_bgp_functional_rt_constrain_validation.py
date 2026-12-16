@@ -47,7 +47,6 @@ ODL_3_IPS = [
 ODL_IPS = ODL_1_IPS + ODL_2_IPS + ODL_3_IPS
 BGP_PEER_TYPES = ["external"] + ["internal"] * (BGP_PEERS_COUNT - 1)
 BGP_PEER_AS_NUMBERS = [65000] + [64496] * (BGP_PEERS_COUNT - 1)
-ODL_IP_INDICES_ALL = (2, 3, 4)
 RT_CONSTRAIN_APP_PEER = {"IP": ODL_IP, "BGP_RIB": RIB_NAME}
 
 log = logging.getLogger(__name__)
@@ -144,7 +143,7 @@ class TestBgpfunctionalRtConstrainValidation:
         )
     )
     def test_bgp_functional_rt_constrain_validation(
-        self, allure_step_with_separate_logging
+        self, allure_step_with_separate_logging, configure_from_template
     ):
         with allure_step_with_separate_logging(
             "step_reconfigure_odl_to_accept_connection"
@@ -159,7 +158,7 @@ class TestBgpfunctionalRtConstrainValidation:
                     "PEER_PORT": 17900,
                     "PASSIVE_MODE": "true",
                 }
-                templated_requests.put_templated_request(EBGP_DIR, mapping, json=False)
+                configure_from_template(EBGP_DIR, mapping, json=False)
 
         with allure_step_with_separate_logging("step_start_bgp_peers"):
             # Start Python speaker to connect to ODL. We give each speaker
@@ -306,17 +305,3 @@ class TestBgpfunctionalRtConstrainValidation:
             for i in range(3):
                 infra.shell(f"cp tmp/play.py.090.{2+i} results/play.py.090.{2+i}")
             bgp.kill_all_bgp_speakers()
-
-        with allure_step_with_separate_logging("step_delete_bgp_peers_configuration"):
-            # Revert the BGP configuration to the original state without
-            # any configured peer.
-            for odl_ip, type in zip(ODL_IPS, BGP_PEER_TYPES):
-                mapping = {
-                    "IP": odl_ip,
-                    "TYPE": type,
-                    "BGP_RIB": RIB_NAME,
-                    "HOLDTIME": HOLDTIME,
-                    "PEER_PORT": 17900,
-                    "PASSIVE_MODE": "true",
-                }
-                templated_requests.delete_templated_request(EBGP_DIR, mapping)

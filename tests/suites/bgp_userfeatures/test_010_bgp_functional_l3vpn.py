@@ -114,14 +114,22 @@ class TestBgpfunctionalL3Vpn:
         """
         )
     )
-    def test_bgp_functional_l3vpn(self, allure_step_with_separate_logging):
+    def test_bgp_functional_l3vpn(
+        self,
+        allure_step_with_separate_logging,
+        configure_bgp_application_peer,
+        configure_from_template,
+    ):
         with allure_step_with_separate_logging("step_prepare_config_files"):
             self.prepare_config_files()
 
-        with allure_step_with_separate_logging("step_configure_app_peer"):
-            # Configures bgp application peer. Openconfig is used for carbon
-            # and above.
-            bgp.set_bgp_application_peer(ip=ODL_IP)
+        # Configures bgp application peer. Openconfig is used for carbon
+        # and above.
+        configure_bgp_application_peer(
+            ip=ODL_IP,
+            configure_step_title="step_configure_app_peer",
+            delete_step_title="step_deconfigure_app_peer",
+        )
 
         with allure_step_with_separate_logging(
             "step_reconfigure_odl_to_accept_connection"
@@ -131,7 +139,7 @@ class TestBgpfunctionalL3Vpn:
                 "IP": TOOLS_IP,
                 "BGP_RIB": RIB_INSTANCE,
             }
-            templated_requests.put_templated_request(
+            configure_from_template(
                 f"{RT_CONSTRAIN_DIR}/bgp_peer", mapping, json=False
             )
 
@@ -181,19 +189,3 @@ class TestBgpfunctionalL3Vpn:
             infra.backup_file(
                 src_file_name="play.py.out", target_file_name="010_l3vpn_play.log"
             )
-
-        with allure_step_with_separate_logging("step_delete_bgp_peer_configuration"):
-            # Revert the BGP configuration to the original state: without
-            # any configured peer.
-            mapping = {
-                "IP": TOOLS_IP,
-                "BGP_RIB": RIB_INSTANCE,
-            }
-            templated_requests.delete_templated_request(
-                f"{RT_CONSTRAIN_DIR}/bgp_peer", mapping
-            )
-
-        with allure_step_with_separate_logging("step_deconfigure_app_peer"):
-            # Revert the BGP configuration to the original state: without
-            # application peer
-            bgp.delete_bgp_application_peer(ip=ODL_IP)

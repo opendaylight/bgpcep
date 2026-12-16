@@ -17,7 +17,6 @@ import pytest
 
 from libraries import bgp
 from libraries import infra
-from libraries import templated_requests
 from libraries import utils
 from libraries.variables import variables
 from suites.suite_order import SuiteOrder
@@ -67,10 +66,12 @@ class TestBgpfunctionalRtConstrain:
         """
         )
     )
-    def test_bgp_functional_rt_constrain(self, allure_step_with_separate_logging):
+    def test_bgp_functional_rt_constrain(
+        self, allure_step_with_separate_logging, configure_from_template
+    ):
         with allure_step_with_separate_logging("step_configure_app_peer"):
             # Configures bgp application peer.
-            templated_requests.put_templated_request(
+            configure_from_template(
                 f"{RT_CONSTRAIN_DIR}/app_peer",
                 RT_CONSTRAIN_APP_PEER_MAPPING,
                 json=False,
@@ -80,7 +81,7 @@ class TestBgpfunctionalRtConstrain:
             "step_reconfigure_odl_to_accept_connection"
         ):
             # Configure BGP peer module with initiate-connection set to false.
-            templated_requests.put_templated_request(
+            configure_from_template(
                 f"{RT_CONSTRAIN_DIR}/bgp_peer",
                 RT_CONSTRAIN_ODL_CONFIG_MAPPING,
                 json=False,
@@ -132,18 +133,4 @@ class TestBgpfunctionalRtConstrain:
             bgp.stop_bgp_speaker(self.bgp_speaker_process)
             infra.backup_file(
                 src_file_name="play.py.out", target_file_name="rt_constrain_play.log"
-            )
-
-        with allure_step_with_separate_logging("step_delete_bgp_peer_configuration"):
-            # Revert the BGP configuration to the original state: without
-            # any configured peers.
-            templated_requests.delete_templated_request(
-                f"{RT_CONSTRAIN_DIR}/bgp_peer", RT_CONSTRAIN_ODL_CONFIG_MAPPING
-            )
-
-        with allure_step_with_separate_logging("step_deconfigure_app_peer"):
-            # Revert the BGP configuration to the original state: without
-            # application peer
-            templated_requests.delete_templated_request(
-                f"{RT_CONSTRAIN_DIR}/app_peer", RT_CONSTRAIN_APP_PEER_MAPPING
             )

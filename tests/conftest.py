@@ -699,33 +699,43 @@ def configure_bgp_application_peer(allure_step_with_separate_logging):
     Yields:
         Callable: Function configuring a BGP application peer.
     """
-    configured: list[tuple[str, dict]] = []
+    configured: list[tuple[str, dict, str]] = []
 
-    def _configure(ip: str, **kwargs) -> None:
+    def _configure(
+        ip: str,
+        *,
+        configure_step_title: str = (
+            "step_reconfigure_odl_to_accept_bgp_application_peer"
+        ),
+        delete_step_title: str = "step_delete_bgp_application_peer_configuration",
+        **kwargs,
+    ) -> None:
         """Configures a BGP application peer, and notes it for removal.
 
         Args:
             ip (str): Address of the BGP application peer.
+            configure_step_title (str): Name for the step configuring it.
+            delete_step_title (str): Name for the step deleting it.
             **kwargs: Passed on to bgp.set_bgp_application_peer.
 
         Returns:
             None
         """
         configured.append(
-            (ip, {k: v for k, v in kwargs.items() if k in APPLICATION_PEER_DELETE_ARGS})
+            (
+                ip,
+                {k: v for k, v in kwargs.items() if k in APPLICATION_PEER_DELETE_ARGS},
+                delete_step_title,
+            )
         )
-        with allure_step_with_separate_logging(
-            "step_reconfigure_odl_to_accept_bgp_application_peer"
-        ):
+        with allure_step_with_separate_logging(configure_step_title):
             bgp.set_bgp_application_peer(ip, **kwargs)
 
     try:
         yield _configure
     finally:
-        for ip, delete_args in reversed(configured):
-            with allure_step_with_separate_logging(
-                "step_delete_bgp_application_peer_configuration"
-            ):
+        for ip, delete_args, delete_step_title in reversed(configured):
+            with allure_step_with_separate_logging(delete_step_title):
                 bgp.delete_bgp_application_peer(ip, **delete_args)
 
 

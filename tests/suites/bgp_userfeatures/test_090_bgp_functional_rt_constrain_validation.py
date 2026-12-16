@@ -41,7 +41,6 @@ ODL_4_IP = "127.0.0.4"
 ODL_IPS = (ODL_2_IP, ODL_3_IP, ODL_4_IP)
 BGP_PEER_TYPES = ("external", "internal", "internal")
 BGP_PEER_AS_NUMBERS = (65000, 64496, 64496)
-ODL_IP_INDICES_ALL = (2, 3, 4)
 L3VPN_RT_CHECK = ("false", "true", "false")
 RT_CONSTRAIN_APP_PEER = {"IP": ODL_IP, "BGP_RIB": RIB_NAME}
 ADJ_RIB_OUT = {"PATH": f"peer=bgp:%2F%2F{ODL_3_IP}/adj-rib-out", "BGP_RIB": RIB_NAME}
@@ -143,7 +142,7 @@ class TestBgpfunctionalRtConstrainValidation:
         )
     )
     def test_bgp_functional_rt_constrain_validation(
-        self, allure_step_with_separate_logging
+        self, allure_step_with_separate_logging, configure_from_template
     ):
         with allure_step_with_separate_logging(
             "step_reconfigure_odl_to_accept_connection"
@@ -158,7 +157,7 @@ class TestBgpfunctionalRtConstrainValidation:
                     "PEER_PORT": 17900,
                     "PASSIVE_MODE": "true",
                 }
-                templated_requests.put_templated_request(EBGP_DIR, mapping, json=False)
+                configure_from_template(EBGP_DIR, mapping, json=False)
 
         with allure_step_with_separate_logging("step_start_bgp_peers"):
             # Start Python speaker to connect to ODL. We give each speaker
@@ -275,17 +274,3 @@ class TestBgpfunctionalRtConstrainValidation:
             for i in range(3):
                 infra.shell(f"cp tmp/play.py.090.{2+i} results/play.py.090.{2+i}")
             bgp.kill_all_bgp_speakers()
-
-        with allure_step_with_separate_logging("step_delete_bgp_peers_configuration"):
-            # Revert the BGP configuration to the original state without any
-            # configured peers.
-            for odl_ip, type in zip(ODL_IP_INDICES_ALL, BGP_PEER_TYPES):
-                mapping = {
-                    "IP": odl_ip,
-                    "TYPE": type,
-                    "BGP_RIB": RIB_NAME,
-                    "HOLDTIME": HOLDTIME,
-                    "PEER_PORT": 17900,
-                    "PASSIVE_MODE": "true",
-                }
-                templated_requests.delete_templated_request(EBGP_DIR, mapping)

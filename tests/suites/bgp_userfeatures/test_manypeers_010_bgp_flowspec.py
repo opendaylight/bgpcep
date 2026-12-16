@@ -94,7 +94,9 @@ class TestBgpFlowspec:
         )
 
     @allure.description("Functional test for bgp flowspec.")
-    def test_bgp_flowspec(self, allure_step_with_separate_logging):
+    def test_bgp_flowspec(
+        self, allure_step_with_separate_logging, configure_from_template
+    ):
         with allure_step_with_separate_logging("step_prepare_config_files"):
             self.prepare_config_files()
 
@@ -116,7 +118,7 @@ class TestBgpFlowspec:
                     "PASSIVE_MODE": "true",
                     "BGP_RIB_OPENCONFIG": PROTOCOL_OPENCONFIG,
                 }
-                templated_requests.put_templated_request(
+                configure_from_template(
                     f"{BGP_VARIABLES_FOLDER}/bgp_peer", mapping, json=False
                 )
 
@@ -141,16 +143,3 @@ class TestBgpFlowspec:
                 EXP2,
             )
             bgp.stop_exabgp(self.exabgp_process)
-
-        with allure_step_with_separate_logging(
-            "step_deconfigure_odl_to_accept_connections"
-        ):
-            # Deconfigure BGP peers.
-            for i in range(BGP_PEERS_COUNT):
-                mapping = {
-                    "BGP_RIB_OPENCONFIG": PROTOCOL_OPENCONFIG,
-                    "IP": f"127.0.1.{i}",
-                }
-                templated_requests.delete_templated_request(
-                    f"{BGP_VARIABLES_FOLDER}/bgp_peer", mapping
-                )
