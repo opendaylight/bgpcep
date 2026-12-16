@@ -143,7 +143,9 @@ class TestBgpAppPeerBasic:
         """
         )
     )
-    def test_bgp_app_peer_basic(self, allure_step_with_separate_logging):
+    def test_bgp_app_peer_basic(
+        self, allure_step_with_separate_logging, configure_from_template
+    ):
 
         with allure_step_with_separate_logging(
             "step_reconfigure_odl_to_accept_bgp_peer_connection"
@@ -157,7 +159,7 @@ class TestBgpAppPeerBasic:
                     "PEER_PORT": BGP_TOOL_PORT,
                     "PASSIVE_MODE": "true",
                 }
-                templated_requests.put_templated_request(
+                configure_from_template(
                     f"{BGP_VARIABLES_FOLDER}/bgp_peer", mapping, json=False
                 )
 
@@ -166,7 +168,7 @@ class TestBgpAppPeerBasic:
         ):
             # Configure BGP application peer module.
             mapping = {"IP": BGP_APP_PEER_ID, "BGP_RIB_OPENCONFIG": PROTOCOL_OPENCONFIG}
-            templated_requests.put_templated_request(
+            configure_from_template(
                 f"{BGP_VARIABLES_FOLDER}/bgp_application_peer", mapping, json=False
             )
 
@@ -539,26 +541,4 @@ class TestBgpAppPeerBasic:
                 src_dir=".",
                 src_file_name="bgp_peer.log",
                 target_file_name="bgp_peer_tc3.log",
-            )
-
-        with allure_step_with_separate_logging("step_delete_bgp_peers_configuration"):
-            # Revert the BGP configuration to the original state: without
-            # any configured peers.
-            for i in range(BGP_PEERS_COUNT):
-                mapping = {
-                    "IP": f"127.0.1.{i}",
-                    "BGP_RIB_OPENCONFIG": PROTOCOL_OPENCONFIG,
-                }
-                templated_requests.delete_templated_request(
-                    f"{BGP_VARIABLES_FOLDER}/bgp_peer", mapping
-                )
-
-        with allure_step_with_separate_logging(
-            "step_delete_bgp_application_peer_configuration"
-        ):
-            # Revert the BGP configuration to the original state without any
-            # configured peer.
-            mapping = {"IP": ODL_IP, "BGP_RIB_OPENCONFIG": PROTOCOL_OPENCONFIG}
-            templated_requests.delete_templated_request(
-                f"{BGP_VARIABLES_FOLDER}/bgp_application_peer", mapping
             )

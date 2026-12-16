@@ -994,8 +994,9 @@ def configure_from_template(allure_step_with_separate_logging):
     """Configures ODL from a template, and deletes it once the test ends.
 
     Hands the test a function taking what templated_requests.
-    put_templated_request takes. What it configures is deleted however
-    the test ends, so a suite failing in the middle does not leave its
+    put_templated_request takes, plus a post argument for the suites that
+    send POST instead. What it configures is deleted however the test
+    ends, so a suite failing in the middle does not leave its
     configuration for the suites after it.
 
     These suites delete their own configuration in the test body as well,
@@ -1012,13 +1013,17 @@ def configure_from_template(allure_step_with_separate_logging):
     """
     configured: dict[str, tuple[str, dict]] = {}
 
-    def _configure(template_dir: str, mapping: dict, **kwargs) -> None:
+    def _configure(
+        template_dir: str, mapping: dict, post: bool = False, **kwargs
+    ) -> None:
         """Configures ODL, and notes the URI to delete afterwards.
 
         Args:
             template_dir (str): Directory holding the template files.
             mapping (dict): Placeholder values for the template.
-            **kwargs: Passed on to put_templated_request.
+            post (bool): Send POST instead of PUT. Both send the template
+                to the URI the template gives, so the delete is the same.
+            **kwargs: Passed on to the request function.
 
         Returns:
             None
@@ -1030,7 +1035,12 @@ def configure_from_template(allure_step_with_separate_logging):
             f"{template_dir}/location.uri", mapping
         )
         configured.setdefault(uri, (template_dir, dict(mapping)))
-        templated_requests.put_templated_request(template_dir, mapping, **kwargs)
+        request = (
+            templated_requests.post_templated_request
+            if post
+            else templated_requests.put_templated_request
+        )
+        request(template_dir, mapping, **kwargs)
 
     try:
         yield _configure

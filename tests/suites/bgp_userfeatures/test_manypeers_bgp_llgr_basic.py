@@ -17,7 +17,6 @@ import pytest
 
 from libraries import bgp
 from libraries import infra
-from libraries import templated_requests
 from libraries.variables import variables
 from suites.suite_order import SuiteOrder
 
@@ -31,7 +30,6 @@ GOBGP_FOLDER = "variables/bgpfunctional/gobgp"
 GOBGP_CFG = "gobgp"
 GOBGP_LOG = "gobgp.log"
 HOLDTIME = 180
-RIB_INSTANCE = "example-bgp-rib"
 GOBGP_BINARY_URL = (
     "https://github.com/osrg/gobgp/releases/download/"
     "v2.18.0/gobgp_2.18.0_linux_386.tar.gz"
@@ -82,7 +80,9 @@ class TestBgpLlgrBasic:
         """
         )
     )
-    def test_bgp_llgr_basic(self, allure_step_with_separate_logging):
+    def test_bgp_llgr_basic(
+        self, allure_step_with_separate_logging, configure_from_template
+    ):
 
         with allure_step_with_separate_logging("step_setup_gobgp"):
             self.download_gobgp_binary()
@@ -101,7 +101,7 @@ class TestBgpLlgrBasic:
                     "PEER_PORT": BGP_TOOL_PORT,
                     "PASSIVE_MODE": "true",
                 }
-                templated_requests.put_templated_request(
+                configure_from_template(
                     f"{BGP_VAR_FOLDER}/bgp_peer", mapping, json=False
                 )
 
@@ -117,15 +117,6 @@ class TestBgpLlgrBasic:
                     grpc_address=f"{ip}:",
                 )
                 self.gobgp_processes.append(gobgp_process)
-
-        with allure_step_with_separate_logging("step_delete_bgp_peers_configuration"):
-            # Revert the BGP configuration to the original state without any
-            # configured peer.
-            for i in range(BGP_PEERS_COUNT):
-                mapping = {"IP": f"127.0.1.{i}", "BGP_RIB_OPENCONFIG": RIB_INSTANCE}
-                templated_requests.delete_templated_request(
-                    f"{BGP_VAR_FOLDER}/bgp_peer", mapping
-                )
 
         with allure_step_with_separate_logging("step_stop_gobgp"):
             # Save gobgp logs as gobgp.log, and stop gobgp with SIGINT bash

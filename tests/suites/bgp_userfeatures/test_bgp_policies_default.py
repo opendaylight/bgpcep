@@ -124,7 +124,9 @@ class TestBgpPoliciesDefault:
         """
         )
     )
-    def test_bgp_policies_default(self, allure_step_with_separate_logging):
+    def test_bgp_policies_default(
+        self, allure_step_with_separate_logging, configure_from_template
+    ):
 
         with allure_step_with_separate_logging("step_test_suite_setup"):
             self.setup_config_files()
@@ -136,11 +138,11 @@ class TestBgpPoliciesDefault:
         with allure_step_with_separate_logging("step_configure_app_peer"):
             # Configures bgp application peer, and configures it's routes.
             mapping = {"IP": ODL_IP, "BGP_RIB_OPENCONFIG": "example-bgp-rib"}
-            templated_requests.post_templated_request(
-                f"{POLICIES_VAR}/app_peer", mapping, json=False
+            configure_from_template(
+                f"{POLICIES_VAR}/app_peer", mapping, json=False, post=True
             )
-            templated_requests.post_templated_request(
-                f"{POLICIES_VAR}/app_peer_route", mapping, json=False
+            configure_from_template(
+                f"{POLICIES_VAR}/app_peer_route", mapping, json=False, post=True
             )
 
         with allure_step_with_separate_logging(
@@ -157,7 +159,7 @@ class TestBgpPoliciesDefault:
                     "HOLDTIME": HOLDTIME,
                     "PASSIVE_MODE": "true",
                 }
-                templated_requests.put_templated_request(
+                configure_from_template(
                     f"{POLICIES_VAR}/{peer_type}", mapping, json=False
                 )
 
@@ -179,27 +181,3 @@ class TestBgpPoliciesDefault:
             bgp.kill_all_bgp_speakers()
             for index in range(1, 7):
                 infra.shell(f"cp tmp/exa{index}.log results/")
-
-        with allure_step_with_separate_logging("step_delete_bgp_peer_configuration"):
-            # Revert the BGP configuration to the original state without any
-            # configured peer.
-            for index, peer_type in enumerate(PEER_TYPES):
-                mapping = {
-                    "IP": f"127.0.0.{index+2}",
-                    "BGP_RIB_OPENCONFIG": RIB_INSTANCE,
-                    "RIB_INSTACE_NAME": RIB_INSTANCE,
-                }
-                templated_requests.delete_templated_request(
-                    f"{POLICIES_VAR}/{peer_type}", mapping
-                )
-
-        with allure_step_with_separate_logging("step_deconfigure_app_peer"):
-            # Revert the BGP configuration to the original state without
-            # application peer.
-            mapping = {"IP": ODL_IP, "BGP_RIB_OPENCONFIG": "example-bgp-rib"}
-            templated_requests.delete_templated_request(
-                f"{POLICIES_VAR}/app_peer", mapping
-            )
-            templated_requests.delete_templated_request(
-                f"{POLICIES_VAR}/app_peer_route", mapping
-            )
