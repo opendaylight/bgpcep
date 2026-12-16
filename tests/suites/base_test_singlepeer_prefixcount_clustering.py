@@ -18,7 +18,7 @@ import allure
 from libraries import bgp
 from libraries import cluster
 from libraries import prefix_counting
-from libraries import utils
+from controller_testlib import utils
 from libraries.variables import variables
 
 TEST_DURATION_MULTIPLIER = variables.TEST_DURATION_MULTIPLIER

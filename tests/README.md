@@ -21,7 +21,7 @@ The main directory structure is as following:
 | Directory       | Description                                                                                                                |
 | :-------------- | :------------------------------------------------------------------------------------------------------------------------- |
 | `allure-result` | Directory used for storing Allure reports generated during test runs.                                                      |
-| `libraries`     | Directory containing reusable test functions used in test cases.                                                           |
+| `libraries`     | Directory containing test functions specific to the BGPCEP test suites, and the suite settings.                            |
 | `results`       | Directory used for storing test results (e.g., logs, performance metrics).                                                 |
 | `suites`        | Directory containing test suites.                                                                                          |
 | `tmp`           | Directory containing temporary files used during test execution, but are cleared at the start of the test run.             |
@@ -46,8 +46,18 @@ Tests can be also run separately using tox tool which needs to be invoked from t
 
 ```sh
 cd tests
-tox -e pytest
+tox -e integration-tests
 ```
+
+The suites use the shared test libraries `netconf-testlib` and `controller-testlib` as installed
+packages, which pip resolves from the package index configured for it, e.g.
+`export PIP_EXTRA_INDEX_URL=<Nexus PyPI repository>/simple/`.
+
+The shared fixtures (ODL start and stop, Karaf markers, step tags, Allure step logging) come
+from the libraries too. `conftest.py` loads them with
+`pytest_plugins = ["controller_testlib.fixtures", "netconf_testlib.fixtures"]`, in that order,
+and overrides the ones this project configures differently, such as `odl_features`, with
+fixtures of the same name.
 
 ### Test results
 

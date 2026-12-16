@@ -17,10 +17,10 @@ import allure
 import pytest
 
 from libraries import bgp
-from libraries import infra
+from controller_testlib import infra
 from libraries import prefix_counting
-from libraries import templated_requests
-from libraries import utils
+from netconf_testlib import templated_requests
+from controller_testlib import utils
 from libraries.variables import variables
 from suites.suite_order import SuiteOrder
 
@@ -141,7 +141,7 @@ class TestEbgpPeersBasic:
             route = {"prefix": prefix, "peer_as": eBGP_AS}
             routes.append(route)
         templated_requests.get_jinja_templated_request(
-            temlate_dir=f"{BGP_VARIABLES_FOLDER}/local_as/adj_rib_out",
+            template_dir=f"{BGP_VARIABLES_FOLDER}/local_as/adj_rib_out",
             mapping={
                 "IP": ip,
                 "BGP_RIB_OPENCONFIG": PROTOCOL_OPENCONFIG,

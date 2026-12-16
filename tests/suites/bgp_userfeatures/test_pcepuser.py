@@ -16,10 +16,10 @@ import time
 import allure
 import pytest
 
-from libraries import infra
+from controller_testlib import infra
 from libraries import pcep
-from libraries import templated_requests
-from libraries import utils
+from netconf_testlib import templated_requests
+from controller_testlib import utils
 from variables.pcepuser.titanium import variables as pcep_variables
 from libraries.variables import variables
 from suites.suite_order import SuiteOrder
