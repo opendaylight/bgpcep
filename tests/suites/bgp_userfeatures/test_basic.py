@@ -62,23 +62,13 @@ class TestBasic:
             "RR_CLIENT": "false",
             "PASSIVE_MODE": "true",
         }
-        templated_requests.put_templated_request(
+        self.configure_from_template(
             f"{BGP_VARIABLES_FOLDER}/{peer_group_folder}", mapping, json=False
         )
         templated_requests.get_templated_request(
             f"{BGP_VARIABLES_FOLDER}/verify_{peer_group_folder}.sulfur",
             mapping,
             verify=True,
-        )
-
-    def deconfigure_peer_group(self):
-        """Deconfigures peer group which is template for all the neighbors"""
-        mapping = {
-            "PEER_GROUP_NAME": PEER_GROUP,
-            "BGP_RIB_OPENCONFIG": RIB_NAME,
-        }
-        templated_requests.delete_templated_request(
-            f"{BGP_VARIABLES_FOLDER}/peer_group", mapping, json=False
         )
 
     def restart_talking_bgp_speaker(self):
@@ -174,7 +164,8 @@ class TestBasic:
         """
         )
     )
-    def test_basic(self, allure_step_with_separate_logging):
+    def test_basic(self, allure_step_with_separate_logging, configure_from_template):
+        self.configure_from_template = configure_from_template
 
         with allure_step_with_separate_logging("step_test_suite_setup"):
             # Configure karaf logging level.
@@ -204,7 +195,7 @@ class TestBasic:
                 "BGP_RIB_OPENCONFIG": RIB_NAME,
                 "PASSIVE_MODE": "false",
             }
-            templated_requests.put_templated_request(
+            configure_from_template(
                 f"{BGP_VARIABLES_FOLDER}/ibgp_local_address", mapping, json=False
             )
 
@@ -245,7 +236,7 @@ class TestBasic:
                 "BGP_RIB_OPENCONFIG": RIB_NAME,
                 "PASSIVE_MODE": "true",
             }
-            templated_requests.put_templated_request(
+            configure_from_template(
                 f"{BGP_VARIABLES_FOLDER}/bgp_peer", mapping, json=False
             )
 
@@ -300,7 +291,7 @@ class TestBasic:
                 "PEER_GROUP_NAME": PEER_GROUP,
                 "BGP_RIB_OPENCONFIG": RIB_NAME,
             }
-            templated_requests.put_templated_request(
+            configure_from_template(
                 f"{BGP_VARIABLES_FOLDER}/bgp_peer_group", mapping, json=False
             )
 
@@ -342,7 +333,7 @@ class TestBasic:
             templated_requests.delete_templated_request(
                 f"{BGP_VARIABLES_FOLDER}/bgp_peer_group", mapping
             )
-            templated_requests.put_templated_request(
+            configure_from_template(
                 f"{BGP_VARIABLES_FOLDER}/bgp_peer", mapping, json=False
             )
 
@@ -392,7 +383,7 @@ class TestBasic:
                 "BGP_RIB_OPENCONFIG": RIB_NAME,
                 "PASSIVE_MODE": "false",
             }
-            templated_requests.put_templated_request(
+            configure_from_template(
                 f"{BGP_VARIABLES_FOLDER}/bgp_peer", mapping, json=False
             )
 

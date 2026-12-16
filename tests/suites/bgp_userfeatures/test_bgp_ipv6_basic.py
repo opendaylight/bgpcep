@@ -153,7 +153,12 @@ class TestBgpIpv6Basic:
         """
         )
     )
-    def test_bgp_ipv6_basic(self, allure_step_with_separate_logging, step_tag_checker):
+    def test_bgp_ipv6_basic(
+        self,
+        allure_step_with_separate_logging,
+        step_tag_checker,
+        configure_from_template,
+    ):
 
         with allure_step_with_separate_logging("step_test_suite_setup"):
             self.suite_setup()
@@ -170,9 +175,7 @@ class TestBgpIpv6Basic:
                 "HOLDTIME": HOLDTIME,
                 "PASSIVE_MODE": "true",
             }
-            templated_requests.put_templated_request(
-                f"{BGP_VAR_FOLDER}/bgp_peer", mapping, json=False
-            )
+            configure_from_template(f"{BGP_VAR_FOLDER}/bgp_peer", mapping, json=False)
 
         with allure_step_with_separate_logging("step_start_exabgp"):
             # Start exabgp.
@@ -209,9 +212,7 @@ class TestBgpIpv6Basic:
                 "HOLDTIME": HOLDTIME,
                 "PASSIVE_MODE": "true",
             }
-            templated_requests.put_templated_request(
-                f"{BGP_VAR_FOLDER}/bgp_peer", mapping, json=False
-            )
+            configure_from_template(f"{BGP_VAR_FOLDER}/bgp_peer", mapping, json=False)
 
         with allure_step_with_separate_logging("step_verify_ipv6_topology_filled_2"):
             # Verifies that example-ipv6-topology is filled after configuring
@@ -243,9 +244,7 @@ class TestBgpIpv6Basic:
                 "HOLDTIME": HOLDTIME,
                 "PASSIVE_MODE": "true",
             }
-            templated_requests.put_templated_request(
-                f"{BGP_VAR_FOLDER}/bgp_peer", mapping, json=False
-            )
+            configure_from_template(f"{BGP_VAR_FOLDER}/bgp_peer", mapping, json=False)
 
         with allure_step_with_separate_logging("step_verify_ipv6_topology_filled_3"):
             # Verifies that example-ipv6-topology is filled after configuring
@@ -274,7 +273,7 @@ class TestBgpIpv6Basic:
         with allure_step_with_separate_logging("step_configure_app_peer"):
             # Configures bgp application peer.
             mapping = {"IP": "127.0.0.12", "BGP_RIB_OPENCONFIG": "example-bgp-rib"}
-            templated_requests.put_templated_request(
+            configure_from_template(
                 f"{BGP_VAR_FOLDER}/application_peer", mapping, json=False
             )
 
@@ -290,7 +289,7 @@ class TestBgpIpv6Basic:
                 "HOLDTIME": HOLDTIME,
                 "PASSIVE_MODE": "true",
             }
-            templated_requests.put_templated_request(
+            configure_from_template(
                 f"{BGP_VAR_FOLDER}/bgp_neighbor_rib", mapping, json=False
             )
 
@@ -303,8 +302,8 @@ class TestBgpIpv6Basic:
         with allure_step_with_separate_logging("step_inject_ipv6_route_1"):
             # Inject the Ipv6 route from controller.
             mapping = {"IP": "127.0.0.12"}
-            templated_requests.post_templated_request(
-                f"{BGP_VAR_FOLDER}/ipv6_route_injection", mapping, json=False
+            configure_from_template(
+                f"{BGP_VAR_FOLDER}/ipv6_route_injection", mapping, json=False, post=True
             )
 
         with allure_step_with_separate_logging("step_check_ipv6_prefix_in_bgp_rib_1"):
@@ -356,15 +355,13 @@ class TestBgpIpv6Basic:
                 "HOLDTIME": HOLDTIME,
                 "PASSIVE_MODE": "true",
             }
-            templated_requests.put_templated_request(
-                f"{BGP_VAR_FOLDER}/bgp_peer", mapping, json=False
-            )
+            configure_from_template(f"{BGP_VAR_FOLDER}/bgp_peer", mapping, json=False)
 
         with allure_step_with_separate_logging("step_inject_ipv6_route_2"):
             # Inject the Ipv6 route from controller.
             mapping = {"IP": "127.0.0.12"}
-            templated_requests.post_templated_request(
-                f"{BGP_VAR_FOLDER}/ipv6_route_injection", mapping, json=False
+            configure_from_template(
+                f"{BGP_VAR_FOLDER}/ipv6_route_injection", mapping, json=False, post=True
             )
 
         with allure_step_with_separate_logging("step_check_ipv6_prefix_in_bgp_rib_2"):
@@ -419,7 +416,7 @@ class TestBgpIpv6Basic:
                 "HOLDTIME": HOLDTIME,
                 "PASSIVE_MODE": "true",
             }
-            templated_requests.put_templated_request(
+            configure_from_template(
                 f"{BGP_VAR_FOLDER}/graceful_restart", mapping, json=False
             )
 
@@ -470,7 +467,7 @@ class TestBgpIpv6Basic:
                     "HOLDTIME": HOLDTIME,
                     "PASSIVE_MODE": "true",
                 }
-                templated_requests.put_templated_request(
+                configure_from_template(
                     f"{BGP_VAR_FOLDER}/bgp_peer", mapping, json=False
                 )
 
