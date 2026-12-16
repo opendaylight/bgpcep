@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "6b9a3468_1e9f9f83",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 9422
+      },
+      "writtenOn": "2026-12-16T11:21:17Z",
+      "side": 1,
+      "message": "`test_ebgp_peers_basic` fails on this change and on master too: at `step_check_ipv4_topology_for_first_path` the eBGP session comes up and the speaker\u0027s `UPDATE`s for `8.0.0.0/28` and `8.0.0.16/28` via next hop `1.1.1.1` are sent, but `example-ipv4-topology` stays empty; returned with the right topology-type and no nodes. ODL logs no error. The suite is not in the default CI selection. \n\nUnrelated to this change, will be raised separately.",
+      "revId": "57ff3528286a56e391eb3a990e892a026022f624",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    }
+  ]
+}
