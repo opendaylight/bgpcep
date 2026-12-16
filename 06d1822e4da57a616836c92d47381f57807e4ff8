@@ -16,6 +16,24 @@
       "message": "`test_bgp_policies_default` fails on this change and on master too: its exabgp configs bind `127.0.0.1`-`127.0.0.6` while the suite configures ODL neighbors `127.0.0.2`-`127.0.0.7`, so every peer is verified against the previous exabgp\u0027s routes (present since the suite was migrated); the suite is not in the default CI selection. \n\nUnrelated to this change, will be raised separately.",
       "revId": "06d1822e4da57a616836c92d47381f57807e4ff8",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "5ae5dd22_ca53a5ce",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 9422
+      },
+      "writtenOn": "2026-12-16T11:19:21Z",
+      "side": 1,
+      "message": "*un-resolve*",
+      "parentUuid": "523f4137_8ec9d227",
+      "revId": "06d1822e4da57a616836c92d47381f57807e4ff8",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     }
   ]
 }
