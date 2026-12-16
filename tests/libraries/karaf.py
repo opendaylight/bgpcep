@@ -10,7 +10,7 @@ import logging
 
 from libraries import excepts
 from libraries import cluster
-from libraries import infra
+from controller_testlib import infra
 
 log = logging.getLogger(__name__)
 

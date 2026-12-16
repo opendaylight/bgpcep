@@ -13,10 +13,10 @@ import logging
 
 import allure
 
-from libraries import infra
+from controller_testlib import infra
 from libraries import pcep
-from libraries import ssh_utils
-from libraries import utils
+from controller_testlib import ssh_utils
+from controller_testlib import utils
 from libraries.variables import variables
 
 
@@ -451,7 +451,7 @@ class BaseTestCases:
                     password=TOOLS_PASSWD,
                 )
                 ssh_utils.ssh_put_file(
-                    local_file_path="libraries/AuthStandalone.py",
+                    local_file_path="tools/pcep_updater/AuthStandalone.py",
                     remot_file_path="/tmp/AuthStandalone.py",
                     host=TOOLS_IP,
                     username=TOOLS_USER,

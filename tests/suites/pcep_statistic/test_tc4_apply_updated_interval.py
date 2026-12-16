@@ -14,7 +14,7 @@ import pytest
 import time
 
 from libraries import pcep
-from libraries import utils
+from controller_testlib import utils
 from libraries.variables import variables
 from suites.suite_order import SuiteOrder
 

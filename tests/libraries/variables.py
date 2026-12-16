@@ -8,13 +8,10 @@
 # These variables are considered global and immutable, so their names are in ALL_CAPS.
 #
 
-from typing import List
-
-from pydantic_settings import BaseSettings
-from pydantic import computed_field
+from netconf_testlib.variables import NetconfVariables
 
 
-class Variables(BaseSettings):
+class Variables(NetconfVariables):
     """
     Defines all global test settings, which can be overridden by environment
     variables.
@@ -22,28 +19,15 @@ class Variables(BaseSettings):
 
     BGP_TOOL_PORT: int = 17900
     ODL_BGP_PORT: int = 1790
-    ODL_IP: str = "127.0.0.1"
-    # Address of every cluster member, in member order. Member 1 shares
-    # ODL_IP so single-node and cluster runs address node 1 identically.
-    CLUSTER_MEMBER_IPS: List[str] = ["127.0.0.1", "127.0.0.2", "127.0.0.3"]
-    ODL_USER: str = "admin"
-    ODL_PASSWORD: str = "admin"
     RESTCONF_PORT: int = 8181
     RESTCONF_ROOT: str = "rests"
-
-    @computed_field
-    @property
-    def REST_API(self) -> str:
-        """Computes the RESTCONF data API root URI."""
-        return f"{self.RESTCONF_ROOT}/data"
-
-    TOOLS_IP: str = "127.0.1.0"
     TOOLS_USER: str = "admin"
     TOOLS_PASSWORD: str = "admin"
-    KARAF_LOG_LEVEL: str = "INFO"
     # Java heap for an ODL instance started on its own. The ingest
     # performance suites are sized against this value.
     CONTROLLER_MAX_MEM: str = "8G"
+    # Seconds to wait for a started ODL to report it is ready.
+    ODL_READY_TIMEOUT: int = 580
     # Java heap per cluster member. Three members share one host, so this
     # is deliberately smaller than the single instance value above.
     CLUSTER_MEMBER_MAX_MEM: str = "4G"

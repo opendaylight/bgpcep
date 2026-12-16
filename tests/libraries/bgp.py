@@ -16,9 +16,9 @@ from typing import List
 import ipaddr
 import requests
 
-from libraries import infra
-from libraries import templated_requests
-from libraries import utils
+from controller_testlib import infra
+from netconf_testlib import templated_requests
+from controller_testlib import utils
 from libraries.BgpRpcClient import BgpRpcClient
 from libraries.variables import variables
 

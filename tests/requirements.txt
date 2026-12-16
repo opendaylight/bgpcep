@@ -1,4 +1,6 @@
 allure-pytest==2.14.3
+netconf-testlib==13.0.0.dev3
+controller-testlib==14.0.5.dev2
 Counter==1.0.0
 exabgp==4.2.25
 ipaddr==2.2.0
