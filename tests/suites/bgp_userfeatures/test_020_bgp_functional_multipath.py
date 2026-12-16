@@ -135,9 +135,7 @@ class TestBgpfunctionalMultipath:
         templated_requests.put_templated_request(
             f"{MULT_VAR_FOLDER}/rib_policies", mapping, json=False
         )
-        templated_requests.put_templated_request(
-            f"{MULT_VAR_FOLDER}/bgp_peer", mapping, json=False
-        )
+        self.configure_from_template(f"{MULT_VAR_FOLDER}/bgp_peer", mapping, json=False)
 
     def log_loc_rib_operational(self):
         rsp = templated_requests.get_from_uri(
@@ -148,9 +146,7 @@ class TestBgpfunctionalMultipath:
     def configure_app_peer_with_routes(self):
         """Configure bgp application peer and fill it immediately with routes."""
         mapping = {"IP": ODL_IP, "BGP_RIB_OPENCONFIG": PROTOCOL_OPENCONFIG}
-        templated_requests.put_templated_request(
-            f"{BGP_VAR_FOLDER}/app_peer", mapping, json=False
-        )
+        self.configure_from_template(f"{BGP_VAR_FOLDER}/app_peer", mapping, json=False)
         for path_id in PATH_ID_LIST:
             route_mapping = {
                 "NEXTHOP": f"{NEXT_HOP_PREF}{path_id}",
@@ -158,8 +154,8 @@ class TestBgpfunctionalMultipath:
                 "PATHID": path_id,
                 "APP_RIB": ODL_IP,
             }
-            templated_requests.post_templated_request(
-                f"{MULT_VAR_FOLDER}/route", route_mapping, json=False
+            self.configure_from_template(
+                f"{MULT_VAR_FOLDER}/route", route_mapping, json=False, post=True
             )
 
     def deconfigure_app_peer(self):
@@ -185,7 +181,10 @@ class TestBgpfunctionalMultipath:
         """
         )
     )
-    def test_bgp_functional_multipath(self, allure_step_with_separate_logging):
+    def test_bgp_functional_multipath(
+        self, allure_step_with_separate_logging, configure_from_template
+    ):
+        self.configure_from_template = configure_from_template
 
         with allure_step_with_separate_logging("step_test_suite_setup"):
             self.setup_config_files()
