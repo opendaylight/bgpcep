@@ -179,7 +179,9 @@ class TestEbgpPeersBasic:
         """
         )
     )
-    def test_ebgp_peers_basic(self, allure_step_with_separate_logging):
+    def test_ebgp_peers_basic(
+        self, allure_step_with_separate_logging, configure_from_template
+    ):
         with allure_step_with_separate_logging("step_configure_bgp_peers"):
             # Configure an iBGP and two eBGP peers groups.
             for i in range(iBGP_PEERS1_COUNT):
@@ -191,7 +193,7 @@ class TestEbgpPeersBasic:
                     "RR_CLIENT": "false",
                     "PASSIVE_MODE": "true",
                 }
-                templated_requests.put_templated_request(
+                configure_from_template(
                     f"{BGP_VARIABLES_FOLDER}/ibgp_peers", mapping, json=False
                 )
             for i in range(eBGP_PEERS1_COUNT):
@@ -204,7 +206,7 @@ class TestEbgpPeersBasic:
                     "PASSIVE_MODE": "true",
                     "AS_NUMBER": eBGP_PEERS_AS,
                 }
-                templated_requests.put_templated_request(
+                configure_from_template(
                     f"{BGP_VARIABLES_FOLDER}/ebgp_peers", mapping, json=False
                 )
             for i in range(eBGP_PEERS2_COUNT):
@@ -217,7 +219,7 @@ class TestEbgpPeersBasic:
                     "PASSIVE_MODE": "true",
                     "AS_NUMBER": eBGP_PEERS_AS,
                 }
-                templated_requests.put_templated_request(
+                configure_from_template(
                     f"{BGP_VARIABLES_FOLDER}/ebgp_peers", mapping, json=False
                 )
 
@@ -405,7 +407,7 @@ class TestEbgpPeersBasic:
                     "BGP_RIB_OPENCONFIG": PROTOCOL_OPENCONFIG,
                     "PASSIVE_MODE": "true",
                 }
-                templated_requests.put_templated_request(
+                configure_from_template(
                     f"{BGP_VARIABLES_FOLDER}/bgp_peer", mapping, json=False
                 )
             for i in range(eBGP_PEERS1_COUNT):
@@ -418,7 +420,7 @@ class TestEbgpPeersBasic:
                     "AS_NUMBER": LOCAL_AS,
                     "PEER_AS": eBGP_AS,
                 }
-                templated_requests.put_templated_request(
+                configure_from_template(
                     f"{BGP_VARIABLES_FOLDER}/local_as/ebgp_peer", mapping, json=False
                 )
 

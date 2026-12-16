@@ -82,7 +82,7 @@ class TestIbgpPeersBasic:
                 "RR_CLIENT": str(rr_client).lower(),
                 "PASSIVE_MODE": "true",
             }
-            templated_requests.put_templated_request(
+            self.configure_from_template(
                 f"{BGP_DATA_FOLDER}/{template_folder}", mapping, json=False
             )
 
@@ -195,7 +195,10 @@ class TestIbgpPeersBasic:
         """
         )
     )
-    def test_ibgp_peers_basic(self, allure_step_with_separate_logging):
+    def test_ibgp_peers_basic(
+        self, allure_step_with_separate_logging, configure_from_template
+    ):
+        self.configure_from_template = configure_from_template
 
         with allure_step_with_separate_logging("step_test_suite_setup"):
             # Configure karaf logging level.

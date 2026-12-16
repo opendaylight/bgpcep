@@ -59,9 +59,7 @@ class TestBgpFunctionalMd5:
                 "PASSWORD": f"{password}",
                 "PASSIVE_MODE": "true",
             }
-            templated_requests.put_templated_request(
-                BGP_PEER_FOLDER, mapping, json=False
-            )
+            self.configure_from_template(BGP_PEER_FOLDER, mapping, json=False)
 
     def delete_bgp_peer_configuration(self):
         for i in range(BGP_PEERS_COUNT):
@@ -91,7 +89,10 @@ class TestBgpFunctionalMd5:
         """
         )
     )
-    def test_bgp_functional_md5(self, allure_step_with_separate_logging):
+    def test_bgp_functional_md5(
+        self, allure_step_with_separate_logging, configure_from_template
+    ):
+        self.configure_from_template = configure_from_template
 
         with allure_step_with_separate_logging("step_prepare_exabgp_config_file"):
             self.prepare_exabgp_config_file()
