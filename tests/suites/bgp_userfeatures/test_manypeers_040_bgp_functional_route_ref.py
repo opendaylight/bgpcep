@@ -181,7 +181,9 @@ class TestBgpfunctionalRouteRef:
         """
         )
     )
-    def test_bgp_functional_route_ref(self, allure_step_with_separate_logging):
+    def test_bgp_functional_route_ref(
+        self, allure_step_with_separate_logging, configure_from_template
+    ):
 
         with allure_step_with_separate_logging("step_test_suite_setup"):
             self.setup_config_files()
@@ -190,9 +192,7 @@ class TestBgpfunctionalRouteRef:
             # Configures bgp application peer. Openconfig is used for
             # carbon and above.
             mapping = {"IP": ODL_IP, "BGP_RIB_OPENCONFIG": "example-bgp-rib"}
-            templated_requests.put_templated_request(
-                f"{BGP_VAR_FOLDER}/app_peer", mapping, json=False
-            )
+            configure_from_template(f"{BGP_VAR_FOLDER}/app_peer", mapping, json=False)
 
         with allure_step_with_separate_logging(
             "step_reconfigure_odl_to_accept_connections"
@@ -206,7 +206,7 @@ class TestBgpfunctionalRouteRef:
                     "PEER_PORT": 17900,
                     "PASSIVE_MODE": "true",
                 }
-                templated_requests.put_templated_request(
+                configure_from_template(
                     f"{BGP_VAR_FOLDER}/bgp_peer", mapping, json=False
                 )
 
@@ -279,26 +279,3 @@ class TestBgpfunctionalRouteRef:
                 )
             finally:
                 bgp.stop_exabgp(self.exabgp_process)
-
-        with allure_step_with_separate_logging("step_delete_bgp_peers_configuration"):
-            # Revert the BGP configuration to the original state: without
-            # any configured peer.
-            for i in range(BGP_PEERS_COUNT):
-                mapping = {
-                    "IP": f"127.0.1.{i}",
-                    "BGP_RIB_OPENCONFIG": "example-bgp-rib",
-                }
-                templated_requests.delete_templated_request(
-                    f"{BGP_VAR_FOLDER}/bgp_peer", mapping
-                )
-
-        with allure_step_with_separate_logging("step_deconfigure_app_peer"):
-            # Revert the BGP configuration to the original state: without
-            # application peer.
-            mapping = {
-                "IP": ODL_IP,
-                "BGP_RIB_OPENCONFIG": "example-bgp-rib",
-            }
-            templated_requests.delete_templated_request(
-                f"{BGP_VAR_FOLDER}/app_peer", mapping
-            )

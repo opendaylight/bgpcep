@@ -69,16 +69,7 @@ class TestBgpfunctionalEvpn:
             "IP": ODL_IP,
             "BGP_RIB_OPENCONFIG": "example-bgp-rib",
         }
-        templated_requests.put_templated_request(
-            f"{BGP_DIR}/app_peer", mapping, json=False
-        )
-
-    def delete_app_peer(self):
-        mapping = {
-            "IP": ODL_IP,
-            "BGP_RIB_OPENCONFIG": "example-bgp-rib",
-        }
-        templated_requests.delete_templated_request(f"{BGP_DIR}/app_peer", mapping)
+        self.configure_from_template(f"{BGP_DIR}/app_peer", mapping, json=False)
 
     def set_bgp_peer_configuration(self):
         for i in range(BGP_PEERS_COUNT):
@@ -89,17 +80,7 @@ class TestBgpfunctionalEvpn:
                 "PEER_PORT": 17900,
                 "PASSIVE_MODE": "true",
             }
-            templated_requests.put_templated_request(
-                f"{BGP_DIR}/bgp_peer", mapping, json=False
-            )
-
-    def delete_bgp_peer_configuration(self):
-        for i in range(BGP_PEERS_COUNT):
-            mapping = {
-                "IP": f"127.0.1.{i}",
-                "BGP_RIB_OPENCONFIG": "example-bgp-rib",
-            }
-            templated_requests.delete_templated_request(f"{BGP_DIR}/bgp_peer", mapping)
+            self.configure_from_template(f"{BGP_DIR}/bgp_peer", mapping, json=False)
 
     def verify_update_message_in_play(self, exp_hex):
         for peer_id in range(BGP_PEERS_COUNT):
@@ -243,7 +224,11 @@ class TestBgpfunctionalEvpn:
         """
         )
     )
-    def test_bgp_functional_evpn(self, allure_step_with_separate_logging):
+    def test_bgp_functional_evpn(
+        self, allure_step_with_separate_logging, configure_from_template
+    ):
+        self.configure_from_template = configure_from_template
+
         with allure_step_with_separate_logging("step_configure_app_peer"):
             # Configures bgp application peer. Openconfig is used for
             # carbon and above.
@@ -537,13 +522,3 @@ class TestBgpfunctionalEvpn:
             # Abort the Python speaker.
             bgp.stop_bgp_speaker(self.bgp_speaker_process)
             infra.shell("cp play.py.out results/evpn_play.log")
-
-        with allure_step_with_separate_logging("step_delete_bgp_peers_configuration"):
-            # Revert the BGP configuration to the original state: without
-            # any configured peers.
-            self.delete_bgp_peer_configuration()
-
-        with allure_step_with_separate_logging("step_deconfigure_app_peer"):
-            # Revert the BGP configuration to the original state: without
-            # application peer
-            self.delete_app_peer()
